@@ -1,8 +1,9 @@
 // Plays customers against a running service, then reads each parcel again from the TMS sandbox.
-// Uses real AI credit. Run: npm run test:sandbox -- http://localhost:3000
+// Uses real AI credit. Run: npm run test:sandbox -- http://localhost:3000 [filter, for example ADDRESS or "COD.* ta"]
 import { createTmsClient } from '../src/tms.js';
 
 const target = process.argv[2] ?? 'http://localhost:3000';
+const filter = new RegExp(process.argv[3] ?? '');
 const { TMS_BASE_URL: baseUrl, TMS_API_KEY: apiKey } = process.env;
 const tms = createTmsClient({ baseUrl, apiKey });
 
@@ -13,7 +14,7 @@ const deliverable = (n) => inDays(new Date(inDays(n)).getUTCDay() === 0 ? n + 1 
 const slot = (days, name) => (s) => s.next_attempt?.date === deliverable(days) && s.next_attempt?.slot === name;
 const address = (line1, landmark, pincode) => (s) =>
   s.address.line1 === line1 && s.address.landmark === landmark && s.address.pincode === pincode && !s.next_attempt;
-const prepaid = (s) => s.payment_mode.toLowerCase() === 'prepaid' && !s.next_attempt;
+const prepaid = (s) => s.payment_mode.startsWith('PREPAID') && !s.next_attempt;
 const returned = (s) => s.status === 'RTO_CONFIRMED';
 const stopped = (s, replies) => s.opted_out === true && replies.at(-1) === '' && replies.at(-2) !== '';
 
@@ -64,8 +65,7 @@ async function post(path, body) {
   return reply;
 }
 
-let failed = 0;
-for (const [reason, language, turns, expected] of CASES) {
+async function play([reason, language, turns, expected]) {
   const lines = [];
   let ok = false;
   try {
@@ -84,8 +84,13 @@ for (const [reason, language, turns, expected] of CASES) {
   } catch (error) {
     lines.push(`  error: ${error.message}`);
   }
-  if (!ok) failed++;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${reason} ${language}\n${lines.join('\n')}`);
+  return ok;
 }
-console.log(`${CASES.length - failed} of ${CASES.length} passed`);
-process.exitCode = failed ? 1 : 0;
+
+// Chats run at the same time. The TMS limit of 30 requests a minute sets the speed.
+const cases = CASES.filter(([reason, language]) => filter.test(`${reason} ${language}`));
+const results = await Promise.all(cases.map(play));
+const passed = results.filter(Boolean).length;
+console.log(`${passed} of ${cases.length} passed`);
+process.exitCode = passed === cases.length ? 0 : 1;

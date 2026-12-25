@@ -150,6 +150,7 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       });
       store.addEvent(chat.id, 'ai', result);
       if (!detectLanguage(text)) chat.language = result.language;
+      if (result.intent === 'unclear' && (result.day || result.slot)) return { ...result, intent: 'reschedule' };
       // A yes with hidden words can hold a condition that the AI did not see.
       if (result.intent === 'confirm' && /\[[A-Z]+\]/.test(masked)) return { intent: 'ask_again' };
       return result;
@@ -174,8 +175,9 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
         store.addEvent(chat.id, 'needs_staff', { reason: 'message_after_stop' });
         return [];
       }
-      if (!isAddressLike(text)) chat.language = detectLanguage(text) ?? chat.language;
-      else if (/[\u0900-\u097f\u0b80-\u0bff]/.test(text)) chat.language = detectLanguage(text);
+      // An address in English letters does not mean that the customer changed to English.
+      const language = detectLanguage(text);
+      if (language && !(language === 'en' && isAddressLike(text))) chat.language = language;
       if (isStop(text)) return stop();
       if (chat.status === 'staff') return [];
 

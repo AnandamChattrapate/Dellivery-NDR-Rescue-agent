@@ -15,6 +15,15 @@ test('addresses are read in four languages', () => {
   }
 });
 
+test('words around an address do not become part of it', () => {
+  assert.equal(parseAddress('It should be Flat 7, Example Heights, near Blue Clock Tower, 400001').line1, 'Flat 7, Example Heights');
+});
+
+test('"mere paas" means "I have" and is not an address', () => {
+  assert.equal(isAddressLike('cash nahi hai mere paas'), false);
+  assert.equal(isAddressLike('Blue Clock Tower ke paas'), true);
+});
+
 test('a short pincode is reported and a correction is read', () => {
   assert.equal(parseAddress('Flat 7, Example Heights, near Blue Clock Tower, 40001').badPincode, '40001');
   assert.equal(parseAddress('Sorry, 400001 hai').pincode, '400001');

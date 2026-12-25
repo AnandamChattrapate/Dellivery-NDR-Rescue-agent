@@ -1,6 +1,6 @@
 # Plan: chat agent and eval endpoints (Phase 2)
 
-Status: **decisions complete on 26 Dec 2026. v0 approved on 26 Dec 2026.**
+Status: **decisions complete on 26 Dec 2026. v0 built on 26 Dec 2026. v1 waits for review.**
 Updated 25 Dec 2026: section 13 lists the 12 issues we found and the fix for each one. Section 14 plans the parts that were missing.
 
 ## Summary (read this first)
@@ -177,19 +177,21 @@ Both work only when `EVAL_HOOKS=1`. Otherwise they return 404.
 
 ## 10. Files
 
-| File | Job | State |
-|---|---|---|
-| `src/settings.js` | Slot end times, attempt limit, booking limit, reminder time | Draft, not committed. `maxBookings` must change from 3 to 4. |
-| `src/dates.js` | Date and slot checks | Draft, no unit tests yet |
-| `src/text.js` | Masking, address reading, STOP, yes and no, language | Draft, no unit tests yet. It hides uncommon words only in messages that look like an address, so it must change to the rules in section 4. |
-| `src/llm.js` | AI call and answer check | To add |
-| `src/replies.js` | Fixed replies in four languages | To add |
-| `src/store.js` | SQLite | To add |
-| `src/agent.js` | Conversation steps | To add |
-| `src/tms.js` | Add the count to the key | To change |
-| `src/server.js`, `src/index.js` | Eval endpoints, start-up | To change |
+| File | Job |
+|---|---|
+| `src/settings.js` | Slot end times, attempt limit, booking limit, reminder time, city-change rule |
+| `src/dates.js` | Date and slot checks |
+| `src/text.js` | Masking, address reading, STOP, yes and no, language |
+| `src/llm.js` | AI call and answer check |
+| `src/replies.js` | Fixed replies in four languages |
+| `src/store.js` | SQLite |
+| `src/writes.js` | Saves each TMS write exactly once |
+| `src/agent.js` | Conversation steps |
+| `src/tms.js` | TMS client |
+| `src/server.js`, `src/index.js` | Eval endpoints, start-up |
+| `test/sandbox.js` | Real test of step 5 and step 10 |
 
-One quick check of the `text.js` draft against the 300 sample conversations: it read all 55 addresses correctly, and found the right language and every STOP. The samples repeat a small set of sentences, so this does not prove that it handles new wording.
+We checked `text.js` against the 300 sample conversations: it read all 55 addresses correctly, and found the right language and every STOP. The samples repeat a small set of sentences, so this does not prove that it handles new wording.
 
 ## 11. Build order and proof
 
@@ -204,6 +206,8 @@ One quick check of the `text.js` draft against the 300 sample conversations: it 
 | 5 | **Real test of v0** | All five reasons and STOP through the endpoints, with the real AI and the TMS sandbox. All four languages are used. Read each parcel again from the TMS. |
 
 In v0, if the AI or the TMS fails, or a message is not clear, the agent hands over to staff. It never guesses.
+
+The booking limit, the block after a return, and the second slot check moved from step 7 to v0, because the agent needs a rule for a message that comes after a booking. Three AI tries moved from step 8.
 
 **v0 is done when step 5 passes. I show you the result before v1.**
 
@@ -242,15 +246,15 @@ All questions were answered on 26 Dec 2026. The full list is in `decisions.md`.
 
 | # | Issue | Fix | Where | State |
 |---|---|---|---|---|
-| 1 | Slot A → B → A: the TMS ignores the last change | Add the count of finished writes to the key | Section 6, step 2 | Planned |
-| 2 | The TMS accepts a slot that has passed | Our code checks the slot when the customer picks it, and again just before the write | Section 5, steps 1 and 7 | Drafted, no unit tests |
-| 3 | The TMS has no booking limit | Staff take over at the fourth change to a booking | Section 5, step 7 | Planned |
-| 4 | The TMS accepts changes after a return | Our code blocks them and hands over | Section 6, step 7 | Planned |
+| 1 | Slot A → B → A: the TMS ignores the last change | Add the count of finished writes to the key | Section 6, step 2 | Done |
+| 2 | The TMS accepts a slot that has passed | Our code checks the slot when the customer picks it, and again just before the write | Section 5, steps 1 and 7 | Done |
+| 3 | The TMS has no booking limit | Staff take over at the fourth change to a booking | Section 5, step 7 | Done |
+| 4 | The TMS accepts changes after a return | Our code blocks them and hands over | Section 6, step 7 | Done |
 | 5 | New cases are on the last page of the list | The poller reads the end of the list first | Section 14, step 11 | Planned |
 | 6 | Nothing starts a chat automatically | Build the poller | Section 14, step 11 | Planned |
-| 7 | Part of an address can reach the AI | Do not send address messages to the AI, and hide uncommon words in all others | Section 4, step 1 | Planned. The draft must change. One gap remains, see section 4. |
-| 8 | No agent, console, or deployment | Build v0, deploy it early, then build the console | Steps 1 to 5, 10, and 13 | Planned |
-| 9 | The drafts have no unit tests | Write the tests before any new code | Step 1 | Planned |
+| 7 | Part of an address can reach the AI | Do not send address messages to the AI, and hide uncommon words in all others | Section 4, step 1 | Done. One gap remains, see section 4. |
+| 8 | No agent, console, or deployment | Build v0, deploy it early, then build the console | Steps 1 to 5, 10, and 13 | v0 agent done. Deployment and console planned. |
+| 9 | The drafts have no unit tests | Write the tests before any new code | Step 1 | Done |
 | 10 | We do not know what the 31% return rate measures | Ask Ritu | Below | **Waiting for the client** |
 | 11 | We do not know when to return a parcel after silence | Ask Ritu | Below | **Waiting for the client** |
 | 12 | We do not know if an address fix starts a new delivery | Ask Karan | Below | **Waiting for the client** |

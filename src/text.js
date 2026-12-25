@@ -46,6 +46,7 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   mai main hu ek do teen char paanch das par pay wo woh ye yeh is us log logo jo jab tab ab hi na ne lo le liya diya de di karke karenge
   denge aayega aaye aaiye bolo bol bata samajh pata naam mandir somvar mangalvar budhvar guruvar shukravar shanivar ravivar itwar
   ghanta ghante mahina hafte agle agla tareekh tarikh samay kripya dhanyavad shukriya maaf kijiyega namaste gali maa
+  possible buy bought dun dunga doon karun mangaya manga silent
   wait works working company data safe secure privacy private details personal info information match cricket score won weather joke movie news recommend suggest time instead didnt cant wont wasnt isnt isn wasn didn couldn wouldn there any none
   tmrw tmr tommorow tomorow tommorrow morn eve evng mrng aftn pls plz u r ur thnx thx ty hv nd wanna gonna got get give given take took put keep
   could would may might must let lets make about into onto over under up down out same very much many more most few little
@@ -71,7 +72,8 @@ const PLACE = words(`flat house plot lane street st road rd nagar colony sector 
   temple mandir masjid church school college hospital market bazaar station atm bank stand
   फ्लैट मकान प्लॉट गली मोहल्ला रोड सड़क नगर कॉलोनी सेक्टर अपार्टमेंट बिल्डिंग मंजिल ब्लॉक पता पिनकोड पास सामने पीछे मंदिर स्कूल अस्पताल बैंक चौक लैंडमार्क
   தெரு சாலை நகர் காலனி முகவரி பின்கோடு அருகில் எதிரில் பின்னால் பக்கத்தில் கோவில் பள்ளி வங்கி மாடி பிளாட் அடுக்குமாடி லேண்ட்மார்க்`);
-const hasPlace = (toks) => toks.some((t) => PLACE.has(t) || t === 'paas');
+// "ke paas" means near. "mere paas" means I have.
+const hasPlace = (toks) => toks.some((t, i) => PLACE.has(t) ? !(t === 'पास' && toks[i - 1] !== 'के') : t === 'paas' && toks[i - 1] === 'ke');
 // True when a message can hold an address. The LLM must not get it unless isCommonOnly() is also true.
 export const isAddressLike = (text) => hasPlace(tokens(text)) || /(?<!\d)\d{3}\s?\d{3}(?!\d)/.test(normalize(text));
 export const isCommonOnly = (text) => tokens(text).every(isPlain);
@@ -165,7 +167,7 @@ export function detectLanguage(text) {
   return english && !plainAnswer(text) && !isStop(text) ? 'en' : null;
 }
 
-const EDGE = words(`the address is it its s my our full complete correct sorry and at in no to of
+const EDGE = words(`should be the address is it its s my our full complete correct sorry and at in no to of
   mera meri mere hai ka ki ke ko ghar pata galat sahi aur ye yeh hum please wrong here i am live stay we
   पता है मेरा मेरी मेरे का की के को घर गलत सही और यह हैं पूरा முகவரி என் எனது எங்கள் சரியான இது மற்றும் வீடு`);
 

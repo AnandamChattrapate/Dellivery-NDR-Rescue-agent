@@ -13,7 +13,7 @@ Read this before you change the agent or the TMS client.
 | 5 | When does each slot end? | Morning 12 pm, afternoon 4 pm, evening 8 pm (IST). | Decided 25 Dec 2026, as a setting. Confirm with Karan. |
 | 6 | The delivery fails again | Treat it as a new case with a new date window. The agent handles failures of attempts 1 and 2. The desk takes over after attempt 3 fails. | Decided 25 Dec 2026, as a setting. Confirm with Ritu. |
 | 7 | No reply after the reminder | The desk takes over (client rule). Suggested: the agent never returns a parcel because of silence. Ask Ritu when the desk should return it. | **Partly open** |
-| 8 | The customer moves to another city | Send the case to staff. The agent promises no date and writes nothing to the TMS. Code compares the first three digits of the old and new pincodes. | Decided 25 Dec 2026 |
+| 8 | The customer moves to another city | Send the case to staff. The agent promises no date and writes nothing to the TMS. Code compares the first three digits of the old and new pincodes. | Decided 25 Dec 2026, as a setting (`CITY_CHANGE_TO_STAFF`) |
 | 9 | The customer asks for Sunday | Say that we do not deliver on Sunday. Offer Monday if the date window allows it, otherwise Saturday. | Decided 25 Dec 2026 |
 | 10 | The customer's language is not known | Start in English. Then use the language of the customer's reply. | Decided 25 Dec 2026 |
 | 11 | New address and new date in one chat | Handle both, but book a date only if the customer asks for one. A move to another city follows decision 8. | Decided 26 Dec 2026 |
@@ -76,6 +76,8 @@ Tested on the TMS sandbox or RapidRouter on 25 Dec 2026.
 | A new key always books again, even for the same parcel. | Write only after the customer confirms. |
 | The status stays `NDR` after an address update or a prepaid switch. | Do not use the status alone to decide that a case is solved. |
 | Haiku can return an empty reply when thinking uses up `max_tokens`. | Send `reasoning_effort: "low"` and treat an empty reply as a failure. |
+| `POST /v1/sandbox/ndr` always creates a parcel in Mumbai (400013). A test that gives such a parcel a pincode in another city looks like a move. | Decision 8 sends it to staff, with no write. Set `CITY_CHANGE_TO_STAFF=0` if a test must save it. |
+| The payment mode is `PREPAID_PENDING` after a switch to online payment. | Do not wait for `PREPAID`. |
 | RapidRouter sees every prompt, as well as the model provider. | Remove names, phone numbers, and addresses before each call. |
 
 ## Not testable on the sandbox

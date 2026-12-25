@@ -162,6 +162,17 @@ test('three changes are booked and the fourth goes to staff', async () => {
   assert.equal(c.writes.length, 4);
 });
 
+test('a bare slot is an answer, even when the AI calls it unclear', async () => {
+  const c = await chat({ ai: { 'parso bhej dena': book('day_after_tomorrow', null), subah: { intent: 'unclear', slot: 'morning', language: 'hinglish' } } });
+  await c.say('parso bhej dena');
+  assert.match(await c.say('subah'), /28 December, subah.*Kya yeh sahi hai/);
+});
+
+test('a Hinglish address message gets a Hinglish reply', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE' });
+  assert.match(await c.say('Flat 7, Example Heights, Blue Clock Tower ke paas, pin 400001'), /Kya yeh sahi hai/);
+});
+
 test('no to the confirmation writes nothing and asks again', async () => {
   const c = await chat({ ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
   await c.say('tomorrow evening');
