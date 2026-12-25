@@ -6,6 +6,9 @@ import { createStore } from './store.js';
 import { createTmsClient } from './tms.js';
 
 const { env } = process;
+for (const name of ['TMS_BASE_URL', 'LLM_BASE_URL', 'LLM_API_KEY']) {
+  if (!env[name]) throw new Error(`${name} is not set`);
+}
 const port = Number(env.PORT ?? 3000);
 const agent = createAgent({
   store: createStore(env.DB_PATH || 'ndr-rescue.db'),
@@ -14,5 +17,8 @@ const agent = createAgent({
 });
 const createTms = (apiKey) => createTmsClient({ baseUrl: env.TMS_BASE_URL, apiKey });
 
-createServer({ agent, createTms, evalHooks: env.EVAL_HOOKS === '1' })
+const server = createServer({ agent, createTms, evalHooks: env.EVAL_HOOKS === '1' })
   .listen(port, () => console.log(`Listening on port ${port}`));
+
+// Finish open requests first, so that a deployment does not cut a TMS write.
+process.on('SIGTERM', () => server.close(() => process.exit()));

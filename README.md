@@ -23,6 +23,10 @@ npm test
 
 `npm run test:sandbox -- http://localhost:3000` plays 24 customers against a running service with the real AI and the TMS sandbox. It uses AI credit and takes several minutes. Set `EVAL_HOOKS=1` first.
 
+## Deploy
+
+See the [deployment guide](docs/deployment.md).
+
 ## Eval endpoints
 
 They work only when `EVAL_HOOKS=1`. Otherwise they return 404.
