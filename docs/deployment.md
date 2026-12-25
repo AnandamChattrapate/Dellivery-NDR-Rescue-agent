@@ -1,8 +1,41 @@
 # Deployment
 
-Status: prepared and tested on a local container on 26 Dec 2026. Not deployed yet.
+The service runs on our own VPS, at `https://ndr.rigora.in`. The Railway setup below is a backup.
 
-## Host: Railway
+## VPS
+
+| Part | Where |
+|---|---|
+| Code | `/home/ndr/app`, a checkout of this repository |
+| Service | systemd unit `ndr-rescue`, user `ndr`, port 3000 |
+| Settings | `/etc/systemd/system/ndr-rescue.service.d/v0.conf` |
+| AI key | `/home/ndr/app/.env`, readable by `ndr` only |
+| Database | `/home/ndr/data/ndr-rescue.db`, outside the code, so an update keeps it |
+| HTTPS | Cloudflare tunnel, service `cloudflared` |
+
+### Set the AI key
+
+Run this on the VPS. Paste the key when it asks. The key does not appear on the screen or in the command history.
+
+```bash
+read -rsp 'Paste the AI key: ' K; echo; printf 'LLM_API_KEY=%s\n' "$K" | install -o ndr -g ndr -m 600 /dev/stdin /home/ndr/app/.env; unset K
+```
+
+Then run `systemctl restart ndr-rescue`.
+
+### Saved data and logs
+
+The database keeps every chat: each message, AI answer with its cost, TMS write, error, and handover to staff. There is no copy on another computer yet.
+
+Run these on the VPS. The report holds customer addresses, so do not share it.
+
+| Need | Command |
+|---|---|
+| Chats that need correction | `cd /home/ndr/app && sudo -u ndr DB_PATH=/home/ndr/data/ndr-rescue.db npm run -s chats` |
+| All chats | The same command, with `-- --all` at the end |
+| Service log, with no customer text | `journalctl -u ndr-rescue` |
+
+## Backup host: Railway
 
 The service needs one server that runs all the time, and a disk that keeps the SQLite file. Prices are from the hosts' own pages on 26 Dec 2026.
 
