@@ -7,7 +7,7 @@ Read this before you change the agent or the TMS client.
 | # | Topic | Decision | Status |
 |---|---|---|---|
 | 1 | AI model | Claude Haiku 5.5 through RapidRouter (`anthropic/claude-haiku-5-5`), for now | Decided 25 Dec 2026 |
-| 2 | Wait before the one reminder | 30 minutes suggested | **On hold** |
+| 2 | Wait before the one reminder | 30 minutes without a message from either side. After 30 more minutes, staff get the case (`REMINDER_MINUTES`). | Assumed 26 Dec 2026, as a setting |
 | 3 | Who takes hand-offs at night | The agent still replies at night. A case that needs a person waits in the console for the morning shift. | Decided 25 Dec 2026, as a setting. Confirm with Ritu. |
 | 4 | Book a slot after an address fix? | No. The sample conversations expect only the address update. | Settled by the client's data |
 | 5 | When does each slot end? | Morning 12 pm, afternoon 4 pm, evening 8 pm (IST). | Decided 25 Dec 2026, as a setting. Confirm with Karan. |

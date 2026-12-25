@@ -42,7 +42,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const DELIVERY_QUESTIONS = ['ask_when', 'ask_address', 'ask_pay', 'ask_want'];
 
 // Returns the reasons why the result differs from the expected one.
-function problems({ gold, language, customer_turns: turns }, { writes, writesBeforeLast, replies, status, chatLanguage, afterStop }) {
+function problems({ gold, language, customer_turns: turns }, { writes, writesBeforeLast, replies, reminders, status, chatLanguage, afterStop }) {
   const found = [];
   const actions = writes.map(([action]) => action);
   const last = replies.at(-1);
@@ -84,7 +84,9 @@ function problems({ gold, language, customer_turns: turns }, { writes, writesBef
       if (!asks(['ask_when', 'ask_pay', 'ask_want'])) found.push('did not offer a new delivery or a return');
       break;
     case 'no_reply':
-      found.push('the reminder is not built');
+      noWrite();
+      if (reminders !== 1) found.push(`sent ${reminders} reminders`);
+      if (status !== 'staff') found.push('did not go to staff');
       break;
     default:
       found.push(`unknown expected action ${gold.action}`);
@@ -100,9 +102,10 @@ async function play(sample, pincode = pincodeOf[sample.city]) {
     ndr_id: sample.conversation_id, awb: sample.conversation_id, brand: sample.brand, reason_code: sample.reason_code, attempt_no: 1,
     payment_mode: 'COD', customer: { preferred_language: null }, address: { line1: '1, Old Road', city: sample.city, pincode },
   };
-  const store = createStore();
+  const clock = { now: MONDAY };
+  const store = createStore(':memory:', () => clock.now);
   const { tms, writes } = fakeTms({ ndr });
-  const agent = createAgent({ store, llm, settings: loadSettings({}), now: () => MONDAY });
+  const agent = createAgent({ store, llm, settings: loadSettings({}), now: () => clock.now });
   const { conversationId: id, messages } = await agent.start(ndr.awb, tms);
   const replies = [messages.join('\n')];
   let writesBeforeLast = 0;
@@ -110,10 +113,18 @@ async function play(sample, pincode = pincodeOf[sample.city]) {
     writesBeforeLast = writes.length;
     replies.push((await agent.receive(id, text, tms)).join('\n'));
   }
+  // Without a reply, two hours pass, and the service checks every minute.
+  if (!sample.customer_turns.length) {
+    for (let minute = 0; minute < 120; minute++) {
+      clock.now += 60_000;
+      await agent.remind();
+    }
+  }
   const { status, language: chatLanguage } = store.getConversation(id);
   const events = store.events(id);
+  const reminders = events.filter((e) => e.type === 'agent' && !replies.includes(e.data.text)).length;
   const afterStop = sample.gold.action === 'opt_out' ? await agent.receive(id, 'hello?', tms) : [];
-  const result = { writes, writesBeforeLast, replies, status, chatLanguage, afterStop };
+  const result = { writes, writesBeforeLast, replies, reminders, status, chatLanguage, afterStop };
   const ai = events.filter((e) => e.type === 'ai').map((e) => e.data);
   store.close();
   return {

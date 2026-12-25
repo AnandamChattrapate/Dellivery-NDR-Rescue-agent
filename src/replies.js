@@ -155,6 +155,12 @@ const TEXTS = {
     'आपको हुई परेशानी के लिए हम माफ़ी चाहते हैं। हमारी टीम आपसे संपर्क करके इस डिलीवरी में मदद करेगी।',
     'உங்களுக்கு ஏற்பட்ட சிரமத்திற்கு மன்னிக்கவும். எங்கள் குழு உங்களைத் தொடர்பு கொண்டு இந்த டெலிவரிக்கு உதவும்.',
   ],
+  reminder: [
+    'This is a reminder about your {brand} order. We are waiting for your reply.',
+    'Yeh aapke {brand} order ke baare mein ek reminder hai. Hum aapke jawab ka intezaar kar rahe hain.',
+    'यह आपके {brand} ऑर्डर के बारे में एक रिमाइंडर है। हम आपके जवाब का इंतज़ार कर रहे हैं।',
+    'இது உங்கள் {brand} ஆர்டர் பற்றிய நினைவூட்டல். உங்கள் பதிலுக்காகக் காத்திருக்கிறோம்.',
+  ],
   thanks: ['Thank you.', 'Dhanyavaad.', 'धन्यवाद।', 'நன்றி.'],
   staff: ['Our team will contact you about this delivery.', 'Hamari team is delivery ke baare mein aapse sampark karegi.', 'हमारी टीम इस डिलीवरी के बारे में आपसे संपर्क करेगी।', 'இந்த டெலிவரி பற்றி எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.'],
   staff_write: [

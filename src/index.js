@@ -20,5 +20,8 @@ const createTms = (apiKey) => createTmsClient({ baseUrl: env.TMS_BASE_URL, apiKe
 const server = createServer({ agent, createTms, evalHooks: env.EVAL_HOOKS === '1' })
   .listen(port, () => console.log(`Listening on port ${port}`));
 
+// The reminder uses no TMS call and no AI call.
+setInterval(() => agent.remind().catch((error) => console.error(`reminder failed: ${error.name}`)), 60_000).unref();
+
 // Finish open requests first, so that a deployment does not cut a TMS write.
 process.on('SIGTERM', () => server.close(() => process.exit()));

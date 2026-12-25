@@ -1,6 +1,6 @@
 # Plan: chat agent and eval endpoints (Phase 2)
 
-Status: **decisions complete on 26 Dec 2026. v0 and v1 built on 26 Dec 2026.**
+Status: **decisions complete on 26 Dec 2026. v0, v1 and the reminder built on 26 Dec 2026.**
 Updated 25 Dec 2026: section 13 lists the 12 issues we found and the fix for each one. Section 14 plans the parts that were missing.
 
 ## Summary (read this first)
@@ -276,7 +276,7 @@ We cannot fix issues 10 to 12 alone. None of them stops v0.
 |---|---|---|
 | 10 | **Deployment, right after v0.** A host that keeps the SQLite file after a restart. Secrets stay out of the repository. | The public address passes the same checks as step 5. A chat is still in the database after a restart. |
 | 11 | **Poller and first message (v2)** | Unit tests with a fake TMS: a new case on the last page gets one message, a second read sends nothing, and a case with an opt-out gets nothing. On the sandbox: create a parcel and measure the time to its first message. |
-| 12 | **Reminder (v2)** | Unit tests with a fake clock: one reminder, then the desk. No reminder after a reply, STOP, or a staff takeover. |
+| 12 | **Reminder (v2)** | Unit tests with a fake clock: one reminder, then the desk. No reminder after a booking, STOP, or a staff takeover. **Done.** The service saves the reminder in the chat. The customer sees it only when the chat page exists. |
 | 13 | **Staff console (v3).** Staff sign-in, live list with filters, chat view, timeline, takeover, and metrics. | After a takeover the agent sends nothing, except for STOP. Without a sign-in, no customer data is shown. |
 | 14 | **Full test** | All 300 sample conversations. Report accuracy by language and outcome, every failure, and the AI cost per case. |
 

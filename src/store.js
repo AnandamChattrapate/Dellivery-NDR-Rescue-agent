@@ -27,6 +27,8 @@ export function createStore(path = ':memory:', now = Date.now) {
     saveConversation: db.prepare('UPDATE conversations SET status = ?, language = ?, state = ? WHERE id = ?'),
     addEvent: db.prepare('INSERT INTO events (conversation_id, at, type, data) VALUES (?, ?, ?, ?)'),
     events: db.prepare('SELECT at, type, data FROM events WHERE conversation_id = ? ORDER BY seq'),
+    silentChats: db.prepare(`SELECT id FROM conversations WHERE status = 'active' AND
+      (SELECT MAX(at) FROM events WHERE conversation_id = conversations.id AND type IN ('customer', 'agent')) <= ?`),
     beginWrite: db.prepare("INSERT OR REPLACE INTO writes (key, ndr_id, action, body, status, at) VALUES (?, ?, ?, ?, 'pending', ?)"),
     finishWrite: db.prepare('UPDATE writes SET status = ? WHERE key = ?'),
     writes: db.prepare('SELECT key, action, body, status FROM writes WHERE ndr_id = ? ORDER BY seq'),
@@ -47,6 +49,8 @@ export function createStore(path = ':memory:', now = Date.now) {
     addEvent: (conversationId, type, data = {}) =>
       sql.addEvent.run(conversationId, now(), type, JSON.stringify(data)),
     events: (conversationId) => sql.events.all(conversationId).map((e) => ({ ...e, data: JSON.parse(e.data) })),
+    // Active chats with no message from either side since `time`.
+    silentChats: (time) => sql.silentChats.all(time).map((row) => row.id),
     // A repeated key moves to the end, so the last row is always the latest thing we asked the TMS to do.
     beginWrite: ({ key, ndrId, action, body }) => sql.beginWrite.run(key, ndrId, action, JSON.stringify(body), now()),
     finishWrite: (key, status) => sql.finishWrite.run(status, key),

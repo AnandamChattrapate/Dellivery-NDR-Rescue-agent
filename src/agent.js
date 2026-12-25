@@ -43,6 +43,7 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
         state: { asking: FIRST_QUESTION[reason], want: {}, confirming: null, repeats: 0 },
       };
       if (reason === 'ADDRESS_ISSUE') chat.state.want.address = {};
+      chat.state.question = reply(chat.language, `ask_${chat.state.asking}`);
       chat.id = store.addConversation(chat);
 
       const turn = createTurn(chat, tms);
@@ -68,6 +69,31 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       store.addEvent(id, 'customer', { text });
       return finish(chat, await createTurn(chat, tms).handle(text));
     });
+  }
+
+  // Sends the one reminder to each silent chat. A chat that is silent again after it goes to staff.
+  // Resolves to the number of chats that changed.
+  async function remind() {
+    const silentIds = () => store.silentChats(now() - settings.reminderMinutes * 60_000);
+    const changed = await Promise.all(silentIds().map((id) => inOrder(store.getConversation(id).ndr_id, () => {
+      // A message from the customer may have been in the queue before us.
+      if (!silentIds().includes(id)) return false;
+      const chat = store.getConversation(id);
+      if (wrote(chat.ndr, 'opt-out')) {
+        chat.status = 'stopped'; // the customer said STOP in another chat about this parcel
+        finish(chat, []);
+      } else if (chat.state.reminded) {
+        chat.status = 'staff';
+        store.addEvent(id, 'needs_staff', { reason: 'no_reply' });
+        finish(chat, []);
+      } else {
+        chat.state.reminded = true;
+        const text = reply(chat.language, 'reminder', { brand: chat.ndr.brand });
+        finish(chat, [[text, chat.state.question].filter(Boolean).join(' ')]);
+      }
+      return true;
+    })));
+    return changed.filter(Boolean).length;
   }
 
   function finish(chat, messages) {
@@ -102,8 +128,8 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       state.asking = question;
       if (question !== 'confirm') state.confirming = null;
       chat.status = 'active';
-      const text = question === 'confirm' ? `${summary()} ${say('is_correct')}` : say(`ask_${question}`, values);
-      return [[...notes, text].join(' ')];
+      state.question = question === 'confirm' ? `${summary()} ${say('is_correct')}` : say(`ask_${question}`, values);
+      return [[...notes, state.question].join(' ')];
     }
 
     function summary() {
@@ -388,5 +414,5 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
     return { handle, toStaff };
   }
 
-  return { start, receive };
+  return { start, receive, remind };
 }

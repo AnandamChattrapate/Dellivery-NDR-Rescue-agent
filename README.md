@@ -2,7 +2,7 @@
 
 An agent that contacts customers after a failed delivery, fixes the problem in chat, and writes the result to the transport system (TMS).
 
-Status: v1. The chat works through the eval endpoints for all five failure reasons, in English, Hinglish, Hindi and Tamil. The poller, the reminder and the staff console do not exist yet. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
+Status: v1. The chat works through the eval endpoints for all five failure reasons, in English, Hinglish, Hindi and Tamil. After 30 minutes of silence the service saves one reminder, then the case goes to staff. The customer chat page, the poller and the staff console do not exist yet. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
 
 ## Run
 
