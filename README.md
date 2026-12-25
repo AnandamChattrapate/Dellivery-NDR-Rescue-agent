@@ -2,7 +2,7 @@
 
 An agent that contacts customers after a failed delivery, fixes the problem in chat, and writes the result to the transport system (TMS).
 
-Status: service skeleton and TMS client. The client is not connected to the service yet. See the [discovery note](docs/discovery.md) for scope and metrics.
+Status: v0. The chat works through the eval endpoints for all five failure reasons, in English, Hinglish, Hindi and Tamil. The poller, the reminder and the staff console do not exist yet. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
 
 ## Run
 
@@ -20,3 +20,14 @@ Check the service at `http://localhost:3000/health`.
 ```bash
 npm test
 ```
+
+`npm run test:sandbox -- http://localhost:3000` plays 24 customers against a running service with the real AI and the TMS sandbox. It uses AI credit and takes several minutes. Set `EVAL_HOOKS=1` first.
+
+## Eval endpoints
+
+They work only when `EVAL_HOOKS=1`. Otherwise they return 404.
+
+| Request | Response |
+|---|---|
+| `POST /api/eval/conversations` with `{"awb","tms_api_key"}` | `{"conversation_id","messages":[{"text"}]}` |
+| `POST /api/eval/conversations/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}`, after the TMS write has finished |
