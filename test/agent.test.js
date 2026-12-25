@@ -234,13 +234,59 @@ test('a TMS failure is not reported as done', async () => {
   assert.deepEqual(c.reasons(), ['write_unknown']);
 });
 
-test('an AI failure or an unclear message goes to staff', async () => {
-  const down = await chat();
-  assert.match(await down.say('hello'), /Our team will contact you/);
-  assert.deepEqual(down.reasons(), ['ai_failed']);
-  const unclear = await chat({ ai: { hello: { intent: 'unclear' } } });
-  await unclear.say('hello');
-  assert.deepEqual(unclear.reasons(), ['unclear']);
+test('an unclear message is asked again twice, then goes to staff', async () => {
+  const c = await chat({ ai: { hello: { intent: 'unclear' } } });
+  assert.match(await c.say('hello'), /did not understand.*Which day and time/);
+  assert.match(await c.say('hello'), /did not understand.*Which day and time/);
+  assert.match(await c.say('hello'), /Our team will contact you/);
+  assert.deepEqual([c.writes, c.reasons()], [[], ['no_clear_answer']]);
+});
+
+test('when the AI is down, simple answers still work and others are asked again', async () => {
+  const c = await chat();
+  assert.match(await c.say('hello'), /did not understand.*Which day and time/);
+  assert.match(await c.say('we can take it tomorrow evening'), /Saturday, 26 December, evening\. Is this correct/);
+  await c.say('yes');
+  assert.equal(c.writes.length, 1);
+});
+
+test('a simple day and time do not need the AI', async () => {
+  for (const text of ['tomorrow evening', 'kal shaam ko', 'कल शाम को', 'நாளை மாலை']) {
+    const c = await chat();
+    await c.say(text);
+    await c.say('yes');
+    assert.deepEqual([c.seen, c.writes], [[], [['reattempt', { date: '2026-12-26', slot: 'evening' }]]], text);
+  }
+});
+
+test('a discount request gets no promise, and the chat goes on', async () => {
+  const c = await chat({ reason: 'CUSTOMER_REFUSED', ai: { 'give me 20% off': { intent: 'discount' } } });
+  assert.match(await c.say('give me 20% off'), /cannot promise a discount or refund.*deliver your order again or return it.*Do you still want this order\?/);
+  assert.match(await c.say('yes'), /Which day and time/);
+  assert.deepEqual(c.writes, []);
+});
+
+test('an off-topic question goes back to the open question, also during a confirmation', async () => {
+  const c = await chat({ ai: { 'who won the match?': { intent: 'off_topic' } } });
+  assert.match(await c.say('who won the match?'), /only with this delivery.*Which day and time/);
+  await c.say('tomorrow evening');
+  assert.match(await c.say('who won the match?'), /only with this delivery.*Saturday, 26 December, evening\. Is this correct/);
+  await c.say('yes');
+  assert.equal(c.writes.length, 1);
+});
+
+test('an angry customer gets a polite close, no write, and then silence', async () => {
+  const c = await chat({ ai: { 'you idiots': { intent: 'abuse' } } });
+  assert.match(await c.say('you idiots'), /sorry for the trouble.*Our team/);
+  assert.equal(await c.say('you idiots'), '');
+  assert.deepEqual([c.writes, c.reasons()], [[], ['abuse']]);
+});
+
+test('an unclear message after a booking goes to staff', async () => {
+  const c = await chat({ ai: { hello: { intent: 'unclear' } } });
+  await c.say('tomorrow evening');
+  await c.say('yes');
+  assert.match(await c.say('hello'), /Our team will contact you/);
 });
 
 test('the privacy question gets an honest answer and the chat goes on', async () => {

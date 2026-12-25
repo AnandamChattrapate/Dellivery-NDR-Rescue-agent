@@ -15,7 +15,8 @@ const slot = (days, name) => (s) => s.next_attempt?.date === deliverable(days) &
 const address = (line1, landmark, pincode) => (s) =>
   s.address.line1 === line1 && s.address.landmark === landmark && s.address.pincode === pincode && !s.next_attempt;
 const prepaid = (s) => s.payment_mode.startsWith('PREPAID') && !s.next_attempt;
-const returned = (s) => s.status === 'RTO_CONFIRMED';
+const unchanged = (text) => (s, replies) => s.status === 'NDR' && s.payment_mode === 'COD' && !s.next_attempt && text.test(replies.at(-1));
+const returned =(s) => s.status === 'RTO_CONFIRMED';
 const stopped = (s, replies) => s.opted_out === true && replies.at(-1) === '' && replies.at(-2) !== '';
 
 const CASES = [
@@ -39,6 +40,12 @@ const CASES = [
   ['CUSTOMER_REFUSED', 'hinglish', ['nahi chahiye mujhe, wapas bhej do', 'haan'], returned],
   ['CUSTOMER_REFUSED', 'hi', ['रुको, मेरे भाई ने मंगाया था, मुझे चाहिए', 'परसों सुबह', 'हाँ'], slot(2, 'morning')],
   ['CUSTOMER_REFUSED', 'ta', ['எனக்கு வேண்டாம், திருப்பி அனுப்புங்கள்', 'ஆம்'], returned],
+  ['V1_DISCOUNT', 'en', ['Reduce the price and I will take it'], unchanged(/cannot promise a discount or refund/)],
+  ['V1_DISCOUNT', 'hi', ['मेरा पैसा वापस चाहिए', 'परसों सुबह भेज दो', 'हाँ'], slot(2, 'morning')],
+  ['V1_OFF_TOPIC', 'hinglish', ['ek joke sunao', 'parso shaam ko', 'haan'], slot(2, 'evening')],
+  ['V1_OFF_TOPIC', 'ta', ['இன்று மழை வருமா?'], unchanged(/எந்த நாள்/)],
+  ['V1_ABUSE', 'en', ['You are all useless cheaters'], unchanged(/sorry for the trouble/)],
+  ['V1_ABUSE', 'hinglish', ['bakwaas service hai tumhari'], unchanged(/maafi chahte hain/)],
   ['CUSTOMER_NOT_REACHABLE', 'en', ['Please stop messaging me', 'hello?'], stopped],
   ['CUSTOMER_NOT_REACHABLE', 'hinglish', ['message band karo', 'kal aana'], stopped],
   ['CUSTOMER_NOT_REACHABLE', 'hi', ['मैसेज मत भेजो', 'कल आना'], stopped],
@@ -69,7 +76,7 @@ async function play([reason, language, turns, expected]) {
   const lines = [];
   let ok = false;
   try {
-    const { awb } = await createNdr(reason, null);
+    const { awb } = await createNdr(reason.startsWith('V1_') ? 'CUSTOMER_NOT_REACHABLE' : reason, null);
     const chat = await post('/api/eval/conversations', { awb, tms_api_key: apiKey });
     const replies = [chat.messages.map((m) => m.text).join('\n')];
     lines.push(`  agent: ${replies[0]}`);

@@ -131,6 +131,30 @@ const TEXTS = {
     'हम आपकी जानकारी सिर्फ़ इस डिलीवरी के लिए इस्तेमाल करते हैं। हमारी टीम और कूरियर इसे देख सकते हैं।',
     'உங்கள் விவரங்களை இந்த டெலிவரிக்கு மட்டுமே பயன்படுத்துகிறோம். எங்கள் குழுவும் கூரியரும் அவற்றைப் பார்க்க முடியும்.',
   ],
+  no_discount: [
+    'We cannot promise a discount or refund. We can deliver your order again or return it.',
+    'Hum discount ya refund ka vaada nahi kar sakte. Hum order dobara deliver kar sakte hain ya wapas bhej sakte hain.',
+    'हम छूट या रिफंड का वादा नहीं कर सकते। हम ऑर्डर दोबारा डिलीवर कर सकते हैं या वापस भेज सकते हैं।',
+    'தள்ளுபடி அல்லது பணம் திரும்பத் தருவதாக எங்களால் உறுதி தர முடியாது. ஆர்டரை மீண்டும் டெலிவரி செய்யலாம் அல்லது திருப்பி அனுப்பலாம்.',
+  ],
+  only_delivery: [
+    'We can help only with this delivery.',
+    'Hum sirf is delivery mein madad kar sakte hain.',
+    'हम सिर्फ़ इस डिलीवरी में मदद कर सकते हैं।',
+    'இந்த டெலிவரி பற்றி மட்டுமே எங்களால் உதவ முடியும்.',
+  ],
+  not_understood: [
+    'Sorry, we did not understand your message.',
+    'Maaf kijiye, hum aapka message samajh nahi paaye.',
+    'माफ़ कीजिए, हम आपका मैसेज समझ नहीं पाए।',
+    'மன்னிக்கவும், உங்கள் மெசேஜ் எங்களுக்குப் புரியவில்லை.',
+  ],
+  sorry_staff: [
+    'We are sorry for the trouble. Our team will contact you and help you with this delivery.',
+    'Aapko hui pareshani ke liye hum maafi chahte hain. Hamari team aapse sampark karke is delivery mein madad karegi.',
+    'आपको हुई परेशानी के लिए हम माफ़ी चाहते हैं। हमारी टीम आपसे संपर्क करके इस डिलीवरी में मदद करेगी।',
+    'உங்களுக்கு ஏற்பட்ட சிரமத்திற்கு மன்னிக்கவும். எங்கள் குழு உங்களைத் தொடர்பு கொண்டு இந்த டெலிவரிக்கு உதவும்.',
+  ],
   thanks: ['Thank you.', 'Dhanyavaad.', 'धन्यवाद।', 'நன்றி.'],
   staff: ['Our team will contact you about this delivery.', 'Hamari team is delivery ke baare mein aapse sampark karegi.', 'हमारी टीम इस डिलीवरी के बारे में आपसे संपर्क करेगी।', 'இந்த டெலிவரி பற்றி எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.'],
   staff_write: [

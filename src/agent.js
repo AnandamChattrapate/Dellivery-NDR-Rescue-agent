@@ -1,7 +1,7 @@
 import { dateProblem, nearestDate, openSlots, resolveDay, today, weekday } from './dates.js';
 import { LANGUAGES, reply } from './replies.js';
 import {
-  detectLanguage, hasPlaceWord, isAddressLike, isCommonOnly, isStop, isUsableLine, mask, parseAddress, plainAnswer, readWhen,
+  detectLanguage, hasPlaceWord, isAddressLike, isCommonOnly, isStop, isUsableLine, mask, parseAddress, plainAnswer, readSimpleWhen, readWhen,
 } from './text.js';
 import { saveToTms } from './writes.js';
 
@@ -141,6 +141,9 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       }
       if ((aboutAddress || isAddressLike(text)) && !isCommonOnly(text)) return readAddress(text, aboutAddress);
 
+      const simple = readSimpleWhen(text);
+      if (simple) return { intent: 'reschedule', ...simple };
+
       const masked = mask(text);
       const result = await llm.classify({
         today: `${weekday(today(now()))} ${today(now())}`,
@@ -186,7 +189,9 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
         message = await understand(text);
       } catch (error) {
         store.addEvent(chat.id, 'error', { source: 'ai', message: error.message });
-        return toStaff('ai_failed');
+        // The customer still confirms, so a simple reading by code is safe here.
+        const when = readWhen(text);
+        message = when.day || when.slot ? { intent: 'reschedule', ...when } : { intent: 'unclear' };
       }
       try {
         return await act(message);
@@ -248,8 +253,15 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
           return state.asking ? repeat() : [say('thanks')];
         case 'ask_again':
           return repeat();
+        case 'discount':
+          return state.asking ? repeat([say('no_discount')]) : [say('no_discount')];
+        case 'off_topic':
+          return state.asking ? repeat([say('only_delivery')]) : [say('only_delivery')];
+        case 'unclear':
+          return state.asking ? repeat([say('not_understood')]) : toStaff('unclear');
+        case 'abuse':
+          return toStaff('abuse', 'sorry_staff');
         default:
-          // v0 never guesses. Discounts, abuse and off-topic get their own replies in v1.
           return toStaff(intent);
       }
       return advance();

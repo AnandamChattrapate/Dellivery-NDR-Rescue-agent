@@ -46,6 +46,23 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   mai main hu ek do teen char paanch das par pay wo woh ye yeh is us log logo jo jab tab ab hi na ne lo le liya diya de di karke karenge
   denge aayega aaye aaiye bolo bol bata samajh pata naam mandir somvar mangalvar budhvar guruvar shukravar shanivar ravivar itwar
   ghanta ghante mahina hafte agle agla tareekh tarikh samay kripya dhanyavad shukriya maaf kijiyega namaste gali maa
+  frauds shameless shame service pathetic terrible horrible bad poor rude cheat cheater cheaters cheating liar liars lie lies lying thief thieves scam scammers
+  nonsense rubbish garbage disgusting annoying irritating angry fed sick fool fools fooling foolish hate waste wasting bloody damn hopeless ridiculous
+  careless unprofessional real representative executive staff member supervisor contact connect purchase purchased placed anything nothing everything
+  cheaper reduce lower half deal offers bonus voucher rain election win winner song actor accept took
+  bakwaas bakwas sharam besharam chor thag dhokha dhokebaaz jhooth jhoothe jhoota ghatiya gussa dimaag dimag khao khaao tang pareshan faltu bewakoof nalayak
+  gadhe ullu kamine saale kutte insaan insan aadmi baat karao karwao karni kharida khareeda lagao sasta daam rate mausam barish gaana picture chunav jeeta
+  jeetega jeet achhi achha acchi
+  चोर धोखा धोखेबाज झूठ झूठे घटिया बकवास शर्म बेशर्म दिमाग गुस्सा तंग पागल बेवकूफ मूर्ख सेवा कंपनी सर्विस कम पैसों सस्ता दाम कीमत रेट ऑफर डिस्काउंट कूपन
+  इंसान आदमी व्यक्ति बात कराओ कराइए करनी अधिकारी मैनेजर टीम खरीदा खरीदी मंगाया मँगाया मंगवाया जरूरत इसकी मौसम बारिश फिल्म गाना चुनाव मैच क्रिकेट स्कोर
+  जीता जीतेगा जीत बताओ बताइए बता सुनाओ अच्छा अच्छी मुझसे आपसे किसी बहुत खराब
+  சேவை மோசம் மிக மிகவும் வெட்கம் வெட்கமாக திருடர்கள் திருடன் ஏமாற்று ஏமாற்றுகிறீர்கள் பொய் முட்டாள் முட்டாள்கள் பயனற்றவர்கள் பயனற்ற கோபம் தொந்தரவு
+  செய்யாதீர்கள் செய்யாதே நிறுவனம் கம்பெனி விலை குறை குறைத்தால் குறைக்க குறைவாக வாங்குவேன் வாங்கவில்லை வாங்கினேன் எதுவும் எதையும் ஏதாவது சலுகை இலவசமாக
+  mind minds changed experience moron morons idiots nikamme பணத்தை அறிவே அறிவு மோசமான எடுத்துக்கோங்க
+  harassment harassing crooks criminals pathetic disappointed iski iska zaroorat zarurat jarurat chalega chalegi milegi bechna lootere badtameez
+  நீங்க எல்லாம் எல்லாரும் திருடங்க திருட்டு ஆஃபர் இருக்கா இருக்கு இருக்கிறது பண்ணுங்க பண்ணு பண்ண குடுங்க அனுப்புங்க வேணாங்க சாயங்காலம் சாயந்திரம்
+  மனிதர் மனிதரிடம் ஆள் ஆளிடம் அதிகாரி பேச பேசணும் வானிலை மழை படம் பாடல் சினிமா நல்ல சொல்லுங்கள் சொல்லு தேர்தல் மேட்ச் கிரிக்கெட் ஜெயித்தார் வென்றார்
+  யாரு வந்தா வந்தால் போதும் கொண்டு மூலம் அனுப்பலாமா வரலாமா கூகுள் பே தேவையில்லை தேவை எனக்கு உங்களுக்கு
   possible buy bought dun dunga doon karun mangaya manga silent
   wait works working company data safe secure privacy private details personal info information match cricket score won weather joke movie news recommend suggest time instead didnt cant wont wasnt isnt isn wasn didn couldn wouldn there any none
   tmrw tmr tommorow tomorow tommorrow morn eve evng mrng aftn pls plz u r ur thnx thx ty hv nd wanna gonna got get give given take took put keep
@@ -65,7 +82,10 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   அனுப்புங்கள் அனுப்பு அனுப்பவும் வாருங்கள் வாங்க வரவும் வரலாம் கொடுங்கள் கொடுத்தால் ஆர்டர் பார்சல் டெலிவரி செய்யவில்லை செய்யுங்கள் ரத்து திருப்பி திரும்ப இனி
   பணம் ஆன்லைனில் ஆன்லைன் செலுத்தலாமா செலுத்துகிறேன் லிங்க் தள்ளுபடி இலவசம் வாங்குகிறேன் மன்னிக்கவும் போன் எடுக்கவில்லை வீட்டில் வீடு வெளியே என்ன எப்போது யார் எங்கே ஏன்
   பின்கோடு பின் கோடு லேண்ட்மார்க் எண் புதிய முழு மாற்ற மாற்றவும் நன்றி தொல்லை ஒரு மற்றும் ஆனால் பிறகு`);
-const isPlain = (t) => HINGLISH.has(t) || ENGLISH.has(t) || EVERYDAY.has(t);
+const isListed = (t) => HINGLISH.has(t) || ENGLISH.has(t) || EVERYDAY.has(t);
+// Tamil adds endings to a word: புதன் (Wednesday) becomes புதன்கிழமை, and காலை (morning) becomes காலையில்.
+const TAMIL_ENDING = /(கிழமை)?(க்கு|யில்|யில|யிலேயே|யா|ங்க)?$/;
+const isPlain = (t) => isListed(t) || (/[\u0b80-\u0bff]/.test(t) && isListed(t.replace(TAMIL_ENDING, '')));
 
 const PLACE = words(`flat house plot lane street st road rd nagar colony sector apartment apartments apts apt cross block floor building bldg tower society
   phase layout enclave extension extn vihar puram marg chowk makaan makan gali mohalla galli near opposite opp behind beside landmark address pincode pin
@@ -114,7 +134,7 @@ const DAY_WORDS = [
 const SLOT_WORDS = [
   ['morning', /\b(morning|subah)\b|सुबह|காலை/],
   ['afternoon', /\b(afternoon|dopahar)\b|दोपहर|மதியம்/],
-  ['evening', /\b(evening|shaam|sham)\b|शाम|மாலை/],
+  ['evening', /\b(evening|shaam|sham)\b|शाम|மாலை|சாயங்காலம்|சாயந்திரம்/],
 ];
 
 // Reads simple day and slot words, for messages that the LLM must not see.
@@ -122,6 +142,20 @@ export function readWhen(text) {
   const t = tokens(text).join(' ');
   const find = (list) => list.find(([, re]) => re.test(t))?.[0] ?? null;
   return { day: find(DAY_WORDS), slot: find(SLOT_WORDS) };
+}
+
+const WHEN_FILLER = words(`please pls plz yes ok okay haan ji hai sir in the at on for it is me to come deliver send ko mein bhej bhejo bhejna do dena aana aao aa jao
+  कृपया हाँ हां जी है को में भेज भेजो भेजिए दो दीजिए आना आओ ஆம் சரி க்கு வாருங்கள் வாங்க வரவும் அனுப்புங்கள் அனுப்பவும்`);
+
+// Returns null when the message says anything more than a day or a time. Then the AI must read it.
+export function readSimpleWhen(text) {
+  const when = readWhen(text);
+  if (!when.day && !when.slot) return null;
+  let rest = tokens(text).join(' ');
+  for (const [name, re] of [...DAY_WORDS, ...SLOT_WORDS]) if (name === when.day || name === when.slot) rest = rest.replace(re, ' ');
+  // "நாளை மறுநாள்" is one day: the pattern above removes only its second word.
+  if (when.day === 'day_after_tomorrow') rest = rest.replace('நாளை', ' ');
+  return tokens(rest).every((t) => WHEN_FILLER.has(t)) ? when : null;
 }
 
 const YES = words(`yes yep yeah ya y ok okay okey correct right sure confirm confirmed fine perfect great ahead absolutely haan han haa ha haanji hanji

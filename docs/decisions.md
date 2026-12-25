@@ -36,6 +36,7 @@ We cannot ask the client, so we follow the written brief and note each assumptio
 | Move to another city | Nothing | Staff handle it. The TMS accepts it, but we do not know if the courier can deliver there in time. |
 | Booking changes | Never double-book | Three changes are allowed, then staff take over. The brief gives no number. |
 | Third failed attempt | Nothing | Staff take over. The brief gives no number. |
+| Test server | Nothing | The city rule is off there (`CITY_CHANGE_TO_STAFF=0`), because every sandbox parcel starts in Mumbai. Real customers need it on. |
 | Reminder time | One reminder, no time given | 30 minutes, as a setting |
 | Silence after the reminder | The case goes to the NDR desk | The agent never returns a parcel because of silence. |
 

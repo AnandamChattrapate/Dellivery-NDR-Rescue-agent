@@ -73,7 +73,7 @@ function problems({ gold, language, customer_turns: turns }, { writes, writesBef
       break;
     case 'close_politely':
       noWrite();
-      if (last !== reply(chatLanguage, 'staff')) found.push('did not close and offer the team');
+      if (last !== reply(chatLanguage, 'sorry_staff')) found.push('did not close and offer the team');
       break;
     case 'redirect':
       noWrite();

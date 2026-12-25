@@ -1,6 +1,6 @@
 # Plan: chat agent and eval endpoints (Phase 2)
 
-Status: **decisions complete on 26 Dec 2026. v0 built on 26 Dec 2026. v1 waits for review.**
+Status: **decisions complete on 26 Dec 2026. v0 and v1 built on 26 Dec 2026.**
 Updated 25 Dec 2026: section 13 lists the 12 issues we found and the fix for each one. Section 14 plans the parts that were missing.
 
 ## Summary (read this first)
@@ -148,7 +148,8 @@ A second switch to online payment is blocked, because it sends a second payment 
 | The TMS is slow or returns errors | The TMS client already tries up to 6 times with the same key |
 | The TMS still fails | The agent tells the customer that the team will complete it. Staff get the case, with a note that the write may have happened. |
 | Opt-out fails in the TMS | We still stop all messages. Staff get the case. |
-| The AI fails or gives an empty answer | Up to 3 tries, then staff. STOP, yes and no still work. |
+| The AI fails or gives an empty answer | Up to 3 tries. Then code reads a simple day and time, or the agent asks again. After the third failure in a row, staff take over. STOP, yes and no still work. |
+| The AI request limit (60 a minute) | The agent waits for the time that the AI service gives, up to 20 seconds. A message with only a day and a time does not use the AI. |
 | Code cannot read an address | The agent asks again. After the second failure, staff take over. The AI does not get the text. |
 | The reply is not clear | The agent asks again. After the third unclear reply in a row, staff take over. |
 | Two messages arrive together | The agent handles them one at a time |
@@ -205,7 +206,7 @@ We checked `text.js` against the 300 sample conversations: it read all 55 addres
 | 4 | The two eval endpoints | Unit tests: exact response shapes, 404 when off, reply only after the write |
 | 5 | **Real test of v0** | All five reasons and STOP through the endpoints, with the real AI and the TMS sandbox. All four languages are used. Read each parcel again from the TMS. |
 
-In v0, if the AI or the TMS fails, or a message is not clear, the agent hands over to staff. It never guesses.
+In v0, before v1 changed it, if the AI or the TMS fails, or a message is not clear, the agent hands over to staff. It never guesses.
 
 The booking limit, the block after a return, and the second slot check moved from step 7 to v0, because the agent needs a rule for a message that comes after a booking. Three AI tries moved from step 8.
 
@@ -218,11 +219,11 @@ The booking limit, the block after a return, and the second slot check moved fro
 | 6 | Abuse, discount or refund requests, off-topic questions | Unit tests: polite reply, no promise, no write |
 | 7 | Change of mind, blocks after a return, booking limit, second check just before the write | Unit tests for each one. A fourth change to a booking, and any change after a return, send nothing to the TMS. |
 | 8 | Better failure handling: ask again when a reply is not clear, AI retries, notes for staff, two messages at once | Unit tests with a broken AI and a broken TMS |
-| 9 | Sample test | About 40 of the 300 conversations, in four languages. Report every failure. |
+| 9 | Sample test | All 300 conversations with the real AI and a fake TMS (`npm run test:samples`). Report every failure. |
 
 Small local commits after each step. No push and no deployment without your yes.
 
-Not in this phase: the full 300-conversation test, the staff console, the poller, and deployment. Section 14 plans them.
+Not in this phase: the staff console, the poller, and deployment. Section 14 plans them.
 
 ## 12. Decisions made
 

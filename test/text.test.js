@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectLanguage, isAddressLike, isCommonOnly, isStop, mask, parseAddress, plainAnswer, readWhen } from '../src/text.js';
+import { detectLanguage, isAddressLike, isCommonOnly, isStop, mask, parseAddress, plainAnswer, readSimpleWhen, readWhen } from '../src/text.js';
 
 test('addresses are read in four languages', () => {
   const cases = [
@@ -44,11 +44,21 @@ test('days and slots are read in four languages', () => {
   assert.deepEqual(readWhen('hello'), { day: null, slot: null });
 });
 
+test('only a message that holds nothing but a day and a time counts as simple', () => {
+  assert.deepEqual(readSimpleWhen('Please send it tomorrow evening'), { day: 'tomorrow', slot: 'evening' });
+  assert.deepEqual(readSimpleWhen('subah'), { day: null, slot: 'morning' });
+  for (const text of ['not tomorrow', 'kal nahi', 'morning or evening', 'today or tomorrow', 'kal shaam ke baad', 'hello', 'I called yesterday morning']) {
+    assert.equal(readSimpleWhen(text), null, text);
+  }
+});
+
 test('the AI sees only everyday words', () => {
   assert.equal(mask('I am at Example Heights now, come tomorrow'), 'I am at [X] now, come tomorrow');
   assert.equal(mask('mera naam Zubin hai, kal shaam ko bhej do'), 'mera naam [X] hai, kal shaam ko bhej do');
   assert.equal(mask('कल शाम को भेज दीजिए'), 'कल शाम को भेज दीजिए');
   assert.equal(mask('28 december evening, 5 pm'), '28 december evening, 5 pm');
+  assert.equal(mask('புதன்கிழமை காலையில் வாங்க'), 'புதன்கிழமை காலையில் வாங்க');
+  assert.equal(mask('நான் வேளச்சேரியில் இருக்கிறேன்'), 'நான் [X]');
 });
 
 test('phone numbers, emails and long numbers never pass, however they are typed', () => {
