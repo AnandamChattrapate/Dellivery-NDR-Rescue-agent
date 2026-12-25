@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { detectLanguage, isAddressLike, isCommonOnly, isStop, mask, parseAddress, plainAnswer, readWhen } from '../src/text.js';
+
+test('addresses are read in four languages', () => {
+  const cases = [
+    ['My address is wrong. It is Flat 7, Example Heights, near Blue Clock Tower, pincode 400001', 'Flat 7, Example Heights', 'Blue Clock Tower'],
+    ['Pata galat hai. Flat 7, Example Heights, Blue Clock Tower ke paas, pin 400001', 'Flat 7, Example Heights', 'Blue Clock Tower'],
+    ['पता गलत है। Flat 7, Example Heights, Blue Clock Tower के पास, पिनकोड ४००००१', 'Flat 7, Example Heights', 'Blue Clock Tower'],
+    ['முகவரி தவறு. Flat 7, Example Heights, Blue Clock Tower அருகில், பின்கோடு 400001', 'Flat 7, Example Heights', 'Blue Clock Tower'],
+  ];
+  for (const [text, line1, landmark] of cases) {
+    assert.deepEqual(parseAddress(text), { line1, landmark, pincode: '400001', badPincode: null }, text);
+    assert.equal(isAddressLike(text), true);
+  }
+});
+
+test('a short pincode is reported and a correction is read', () => {
+  assert.equal(parseAddress('Flat 7, Example Heights, near Blue Clock Tower, 40001').badPincode, '40001');
+  assert.equal(parseAddress('Sorry, 400001 hai').pincode, '400001');
+});
+
+test('a delivery wish inside an address message is read and stays out of the address', () => {
+  const text = 'New address is Flat 7, Example Heights, near Blue Clock Tower, 400001, please come tomorrow evening';
+  assert.deepEqual(readWhen(text), { day: 'tomorrow', slot: 'evening' });
+  assert.equal(parseAddress(text).line1, 'Flat 7, Example Heights');
+  assert.equal(parseAddress(text).landmark, 'Blue Clock Tower');
+});
+
+test('days and slots are read in four languages', () => {
+  assert.deepEqual(readWhen('day after tomorrow morning'), { day: 'day_after_tomorrow', slot: 'morning' });
+  assert.deepEqual(readWhen('parso dopahar'), { day: 'day_after_tomorrow', slot: 'afternoon' });
+  assert.deepEqual(readWhen('कल शाम'), { day: 'tomorrow', slot: 'evening' });
+  assert.deepEqual(readWhen('நாளை மறுநாள் காலை'), { day: 'day_after_tomorrow', slot: 'morning' });
+  assert.deepEqual(readWhen('hello'), { day: null, slot: null });
+});
+
+test('the AI sees only everyday words', () => {
+  assert.equal(mask('I am at Example Heights now, come tomorrow'), 'I am at [X] now, come tomorrow');
+  assert.equal(mask('mera naam Zubin hai, kal shaam ko bhej do'), 'mera naam [X] hai, kal shaam ko bhej do');
+  assert.equal(mask('कल शाम को भेज दीजिए'), 'कल शाम को भेज दीजिए');
+  assert.equal(mask('28 december evening, 5 pm'), '28 december evening, 5 pm');
+});
+
+test('phone numbers, emails and long numbers never pass, however they are typed', () => {
+  const inputs = ['9876543210', '+91 98765 43210', '98.76.54.32.10', '98,76,54,32,10', '९८७६५४३२१०', 'a.b@example.com', '[ZUBIN] 12345',
+    'nine eight seven six five four three two one zero'];
+  for (const input of inputs) {
+    const out = mask(`call me ${input}`);
+    assert.doesNotMatch(out, /\d|example|zubin|seven/i, `${input} -> ${out}`);
+  }
+});
+
+test('only messages made of everyday words count as common', () => {
+  assert.equal(isCommonOnly('can I pay online?'), true);
+  assert.equal(isCommonOnly('Example Heights'), false);
+  assert.equal(isCommonOnly('house 12'), false);
+});
+
+test('STOP is found in every language', () => {
+  for (const text of ['STOP', 'stop!', 'Please stop messaging me', 'message band karo', 'stop bhejna band karo', 'मैसेज मत भेजो', 'बंद करो',
+    'மெசேஜ் அனுப்பாதீர்கள்', 'நிறுத்துங்கள்', 'unsubscribe']) assert.equal(isStop(text), true, text);
+});
+
+test('anger and delivery wishes are not STOP', () => {
+  for (const text of ['Stop fooling me, you liars', "don't stop my order", 'parcel mat bhejo', 'yes']) assert.equal(isStop(text), false, text);
+});
+
+test('a plain yes or no is read without the AI', () => {
+  for (const text of ['Yes, correct', 'Haan sahi hai', 'हाँ, सही है', 'ஆம், சரி', 'ok', '👍']) assert.equal(plainAnswer(text), 'confirm', text);
+  for (const text of ['No', 'nahi', 'नहीं', 'இல்லை', 'galat hai']) assert.equal(plainAnswer(text), 'deny', text);
+  for (const text of ['yes but evening', 'no, tomorrow', 'hello', '']) assert.equal(plainAnswer(text), null, text);
+});
+
+test('the language comes from the script and everyday words', () => {
+  assert.equal(detectLanguage('kal shaam ko bhej do'), 'hinglish');
+  assert.equal(detectLanguage('please come tomorrow'), 'en');
+  assert.equal(detectLanguage('कल आना'), 'hi');
+  assert.equal(detectLanguage('நாளை'), 'ta');
+  assert.equal(detectLanguage('ok'), null);
+});
