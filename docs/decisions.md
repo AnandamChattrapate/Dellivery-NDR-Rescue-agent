@@ -13,6 +13,31 @@ Read this before you change the agent or the TMS client.
 | 5 | When does each slot end? | Morning 12 pm, afternoon 4 pm, evening 8 pm (IST). | Decided 25 Dec 2026, as a setting. Confirm with Karan. |
 | 6 | The delivery fails again | Treat it as a new case with a new date window. The agent handles failures of attempts 1 and 2. The desk takes over after attempt 3 fails. | Decided 25 Dec 2026, as a setting. Confirm with Ritu. |
 | 7 | No reply after the reminder | The desk takes over (client rule). Suggested: the agent never returns a parcel because of silence. Ask Ritu when the desk should return it. | **Partly open** |
+| 8 | The customer moves to another city | Send the case to staff. The agent promises no date and writes nothing to the TMS. Code compares the first three digits of the old and new pincodes. | Decided 25 Dec 2026 |
+| 9 | The customer asks for Sunday | Say that we do not deliver on Sunday. Offer Monday if the date window allows it, otherwise Saturday. | Decided 25 Dec 2026 |
+| 10 | The customer's language is not known | Start in English. Then use the language of the customer's reply. | Decided 25 Dec 2026 |
+| 11 | New address and new date in one chat | Handle both, but book a date only if the customer asks for one. A move to another city follows decision 8. | Decided 26 Dec 2026 |
+| 12 | What happens after STOP | Call opt-out and confirm once. Say that the order is not cancelled. Then stay silent, even if the customer writes again. Staff see the new message and the earlier chat. | Decided 26 Dec 2026. Follows the client brief. |
+| 13 | What STOP covers | One parcel in the sandbox, because test parcels share a phone number. The phone number for real customers. | Decided 26 Dec 2026 |
+| 14 | No landmark | Ask once with "Could you please share a landmark near your house?", then save without it. | Decided 26 Dec 2026 |
+| 15 | Booking limit | One booking and three changes. The fourth change goes to staff. | Decided 26 Dec 2026, as a setting |
+| 16 | What the AI can read | Never a message that looks like an address. In every other message, hide each word that is not on the common-word list. After an address request, send the reply only if every word is on the list. | Decided 26 Dec 2026 |
+| 17 | The customer asks about privacy | "We use your details only for this delivery. Our team and the courier can see them." Never say that data is not stored or not shared. | Decided 26 Dec 2026 |
+
+## Assumptions for the walkthrough
+
+We cannot ask the client, so we follow the written brief and note each assumption here.
+
+| Topic | What the brief says | What we assumed, and why |
+|---|---|---|
+| STOP | Customers who say STOP "must not be messaged again" | Silence also applies when the customer writes first. We considered a reply in that case, but the brief gives no exception. Staff see the message, so the customer still gets help. |
+| STOP and the order | Nothing | STOP ends messages. It does not cancel the delivery. |
+| Privacy question | No phone numbers or addresses in third-party AI logs | We say who sees the details. We do not say that nothing is stored, because we store the chat for staff. |
+| Move to another city | Nothing | Staff handle it. The TMS accepts it, but we do not know if the courier can deliver there in time. |
+| Booking changes | Never double-book | Three changes are allowed, then staff take over. The brief gives no number. |
+| Third failed attempt | Nothing | Staff take over. The brief gives no number. |
+| Reminder time | One reminder, no time given | 30 minutes, as a setting |
+| Silence after the reminder | The case goes to the NDR desk | The agent never returns a parcel because of silence. |
 
 ## Rules from the client
 
@@ -44,6 +69,7 @@ Tested on the TMS sandbox or RapidRouter on 25 Dec 2026.
 | New cases appear on the last page of the NDR list. A full read takes 40 pages, which is more than one minute of the request limit. | The poller reads the last page first. |
 | The TMS saves an address without a landmark, and with a pincode from another city. | The agent asks for the landmark. It shows the full address in the confirmation. |
 | The TMS refuses a very short house line, such as `12A`. | Ask for the street or building too. |
+| The TMS accepts a move to another city, such as Mumbai to Delhi, and a slot for the next morning. | Send a city change to staff. See decision 8. |
 | After a return, the TMS still accepts address and payment changes. | Block them in our code. |
 | After an opt-out, the TMS rejects every other write. | If a customer confirms a change and sends STOP, finish the confirmed change first. |
 | A case can have an unknown failure reason. | Use the "not reachable" flow as the default. |

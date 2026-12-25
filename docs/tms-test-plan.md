@@ -54,6 +54,13 @@ The review compared Part 1 with every endpoint in the API docs, every rule from 
 - G3 A write that fails validation, then a corrected write with the same key
 - G4 Case with an unknown failure reason
 
+Added after a question in the plan review:
+
+- C1 Address change to a different city
+- C2 Address change, then a new date
+- C3 New date, then an address change
+- C4 Address change to a pincode that is not served, after a booking
+
 Not possible on the sandbox: a second failure of the same parcel, time passing, and a lost response on demand. We simulate the lost response in `test/tms.test.js`.
 Not tested: the webhook. The client says it drops events, so we poll.
 
@@ -88,6 +95,9 @@ Not tested: the webhook. The client says it drops events, so we poll.
 | G2 | **The TMS returns 200, but the second action is not done.** |
 | G3 | The corrected write works. A failed write does not use up the key. |
 | G4 | An unknown reason is **accepted** and saved as it is. |
+| C1 | **Mumbai to Delhi is accepted**, when the TMS serves the new pincode. |
+| C2, C3 | An address change and a new date on one parcel both work, in either order. The TMS also accepts the next morning for the new city. |
+| C4 | A pincode that is not served returns 422. The saved address and slot do not change. |
 
 ## Part 3: agent tests, after the agent exists
 
