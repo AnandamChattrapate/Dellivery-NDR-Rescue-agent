@@ -49,7 +49,7 @@ function setup({ faults = [], pages = 1 } = {}) {
 for (const fault of ['lost', 'cut']) {
   test(`a write whose response is ${fault} books exactly once`, async () => {
     const { client, calls, bookings } = setup({ faults: [fault, 500] });
-    const result = await client.reattempt(ndr, morning);
+    const result = await client.write(ndr, 'reattempt', morning);
     assert.deepEqual(result.next_attempt, morning);
     assert.deepEqual(bookings, [morning]);
     assert.equal(calls.length, 3);
@@ -59,15 +59,15 @@ for (const fault of ['lost', 'cut']) {
 
 test('repeating a failed write later still books once', async () => {
   const { client, bookings } = setup({ faults: Array(6).fill('lost') });
-  await assert.rejects(client.reattempt(ndr, morning), { name: 'TmsError', retryable: true });
-  await client.reattempt(ndr, morning);
+  await assert.rejects(client.write(ndr, 'reattempt', morning), { name: 'TmsError', retryable: true });
+  await client.write(ndr, 'reattempt', morning);
   assert.equal(bookings.length, 1);
 });
 
 test('a changed slot is sent as a new write', async () => {
   const { client, bookings } = setup();
-  await client.reattempt(ndr, morning);
-  await client.reattempt(ndr, { ...morning, slot: 'evening' });
+  await client.write(ndr, 'reattempt', morning);
+  await client.write(ndr, 'reattempt', { ...morning, slot: 'evening' });
   assert.deepEqual(bookings.map((b) => b.slot), ['morning', 'evening']);
 });
 
@@ -94,7 +94,7 @@ test('429 waits for Retry-After and holds back other requests', async () => {
 
 test('a 4xx error is not retried', async () => {
   const { client, calls } = setup({ faults: [422] });
-  await assert.rejects(client.reattempt(ndr, morning), { status: 422, code: 'BAD_SLOT', retryable: false });
+  await assert.rejects(client.write(ndr, 'reattempt', morning), { status: 422, code: 'BAD_SLOT', retryable: false });
   assert.equal(calls.length, 1);
 });
 

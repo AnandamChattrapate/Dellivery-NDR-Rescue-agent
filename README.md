@@ -6,7 +6,7 @@ Status: service skeleton and TMS client. The client is not connected to the serv
 
 ## Run
 
-Requires Node 22 or later. There are no dependencies to install.
+Requires Node 22.13 or later. There are no dependencies to install.
 
 ```bash
 cp .env.example .env

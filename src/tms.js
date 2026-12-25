@@ -18,11 +18,11 @@ export class TmsError extends Error {
 }
 
 // The TMS answers a reused key with success but ignores the new body, so the body is part of the key.
-// shortcut: changing A -> B -> A reuses A's key and leaves B; add a revision if customers can re-edit an outcome.
-export function idempotencyKey(ndrId, action, body) {
+// The revision makes a later change back to the same details a new write. See saveToTms().
+export function idempotencyKey(ndrId, action, body, revision = 0) {
   const fields = Object.entries(body).sort(([a], [b]) => (a < b ? -1 : 1));
   const hash = createHash('sha256').update(JSON.stringify(fields)).digest('hex').slice(0, 16);
-  return `${ndrId}:${action}:${hash}`;
+  return `${ndrId}:${action}:${hash}:${revision}`;
 }
 
 // The limit is per API key: share one client between everything that uses the same key.
@@ -96,10 +96,11 @@ export function createTmsClient({
     throw failure;
   }
 
-  function write(shipment, action, body) {
+  // Takes the NDR ({ ndr_id, awb }) so that a repeated call always sends the same key.
+  function write(shipment, action, body, revision) {
     return request('POST', `/v1/shipments/${encodeURIComponent(shipment.awb)}/${action}`, {
       body,
-      key: idempotencyKey(shipment.ndr_id, action, body),
+      key: idempotencyKey(shipment.ndr_id, action, body, revision),
     });
   }
 
@@ -117,13 +118,7 @@ export function createTmsClient({
     },
     getShipment: (awb) => request('GET', `/v1/shipments/${encodeURIComponent(awb)}`),
     getPincode: (pincode) => request('GET', `/v1/pincodes/${encodeURIComponent(pincode)}`),
-    // Each write takes the NDR ({ ndr_id, awb }) so that a repeated call always sends the same key.
-    reattempt: (ndr, { date, slot }) => write(ndr, 'reattempt', { date, slot }),
-    updateAddress: (ndr, { line1, landmark, city, pincode }) =>
-      write(ndr, 'address', { line1, landmark, city, pincode }),
-    switchToPrepaid: (ndr) => write(ndr, 'payment-mode', { mode: 'prepaid' }),
-    confirmRto: (ndr, reason) => write(ndr, 'rto', { reason }),
-    optOut: (ndr) => write(ndr, 'opt-out', {}),
+    write,
   };
 }
 
