@@ -2,7 +2,7 @@
 
 An agent that contacts customers after a failed delivery, fixes the problem in chat, and writes the result to the transport system (TMS).
 
-Status: service skeleton only. See the [discovery note](docs/discovery.md) for scope and metrics.
+Status: service skeleton and TMS client. The client is not connected to the service yet. See the [discovery note](docs/discovery.md) for scope and metrics.
 
 ## Run
 

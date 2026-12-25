@@ -64,7 +64,7 @@ Guardrail metrics: opt-out rate, desk takeover rate, abusive-conversation rate.
 ## Risks and mitigations
 | Risk | Mitigation |
 |---|---|
-| Double re-attempt after a lost write response (courier penalty) | Deterministic `Idempotency-Key` = `ndr_id:action`; re-read shipment state before a retry; local outbox with one write per outcome. |
+| Double re-attempt after a lost write response (courier penalty) | Deterministic `Idempotency-Key` = `ndr_id:action:hash(details)`, because the TMS ignores new details sent with a used key; re-read shipment state before a retry; local outbox with one write per outcome. |
 | TMS 5xx and 30 req/min limit delay outreach | Shared rate limiter, backoff, polling prioritises newest NDRs. |
 | Wrong date from relative words ("kal", "parso", "நாளை") | Parse in code against IST today; validate the window and Sunday rule before confirming. |
 | LLM leaks PII to a third party | Replace phone, address, name with tokens before the prompt; restore only in the server. |
