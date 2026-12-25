@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createAgent } from '../src/agent.js';
+import { loadSettings } from '../src/settings.js';
+import { createStore } from '../src/store.js';
+import { fakeTms } from './fake-tms.js';
+
+const FRIDAY = Date.parse('2026-12-25T10:00+05:30');
+const ADDRESS = 'Flat 7, Example Heights, near Blue Clock Tower, 400001';
+const SAVED = { line1: 'Flat 7, Example Heights', landmark: 'Blue Clock Tower', city: 'Mumbai', pincode: '400001' };
+
+// `ai` maps a masked message to an answer. A message that is not listed makes the AI fail.
+async function chat({ reason = 'CUSTOMER_NOT_REACHABLE', ndr: extra, shipment, faults, ai = {}, env = {} } = {}) {
+  const ndr = {
+    ndr_id: 'NDR1', awb: 'AWB1', brand: 'Acme', reason_code: reason, attempt_no: 1, payment_mode: 'COD',
+    customer: { name: 'Zubin Example', phone: '9876543210', preferred_language: null },
+    address: { line1: '1, Old Road', city: 'Mumbai', pincode: '400013' }, ...extra,
+  };
+  const clock = { now: FRIDAY };
+  const seen = [];
+  const store = createStore(':memory:', () => clock.now);
+  const llm = {
+    async classify(context) {
+      seen.push(context.message);
+      const answer = ai[context.message];
+      if (!answer) throw new Error(`no AI answer for: ${context.message}`);
+      return { day: null, slot: null, language: 'en', costUsd: 0, ...answer };
+    },
+  };
+  const { tms, writes } = fakeTms({ ndr, shipment, faults });
+  const agent = createAgent({ store, llm, settings: loadSettings(env), now: () => clock.now });
+  const { conversationId, messages } = await agent.start('AWB1', tms);
+  return {
+    first: messages, writes, seen, clock, store, agent, tms, conversationId,
+    say: async (text) => (await agent.receive(conversationId, text, tms)).join('\n'),
+    status: () => store.getConversation(conversationId).status,
+    reasons: () => store.events(conversationId).filter((e) => e.type === 'needs_staff').map((e) => e.data.reason),
+  };
+}
+const book = (day, slot) => ({ intent: 'reschedule', day, slot });
+
+test('not reachable: asks, repeats the details, and books only after yes', async () => {
+  const c = await chat({ ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
+  assert.match(c.first[0], /Acme.*Which day and time/);
+  assert.match(await c.say('tomorrow evening'), /Saturday, 26 December, evening\. Is this correct\?/);
+  assert.deepEqual(c.writes, []);
+  assert.match(await c.say('yes'), /booked for Saturday/);
+  assert.deepEqual(c.writes, [['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
+  assert.equal(c.status(), 'resolved');
+});
+
+test('future delivery: asks for the time when only the day is given, in the customer\'s language', async () => {
+  const c = await chat({ reason: 'FUTURE_DELIVERY_REQUESTED', ai: { 'कल आना': book('tomorrow', null), 'शाम को': book(null, 'evening') } });
+  assert.match(await c.say('कल आना'), /शनिवार.*कौन सा समय/);
+  assert.match(await c.say('शाम को'), /शाम को।.*क्या यह सही है/);
+  await c.say('हाँ, सही है');
+  assert.deepEqual(c.writes, [['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
+});
+
+test('address issue: refuses a bad pincode, then saves the address with no slot', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE' });
+  assert.match(await c.say('Flat 7, Example Heights, near Blue Clock Tower, 40001'), /40001 is not correct/);
+  assert.match(await c.say('Sorry, it is 900001'), /do not deliver to pincode 900001/);
+  assert.match(await c.say('400001'), /Flat 7, Example Heights, Blue Clock Tower, Mumbai 400001\. Is this correct/);
+  assert.deepEqual(c.writes, []);
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['address', SAVED]]);
+  assert.deepEqual(c.reasons(), ['address_fixed_no_slot']);
+  assert.deepEqual(c.seen, [], 'the AI must not see an address message');
+});
+
+test('a missing landmark is asked for once, then the address is saved without it', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE' });
+  assert.match(await c.say('Flat 7, Example Heights, 400001'), /Could you please share a landmark/);
+  assert.match(await c.say('no'), /Is this correct/);
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['address', { ...SAVED, landmark: '' }]]);
+});
+
+test('a landmark on its own is read, and the AI does not see it', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE' });
+  await c.say('Flat 7, Example Heights, 400001');
+  assert.match(await c.say('Blue Clock Tower'), /Blue Clock Tower, Mumbai/);
+  assert.deepEqual(c.seen, []);
+});
+
+test('a new address and a new date in one message are both saved', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE' });
+  assert.match(await c.say(`${ADDRESS}, please come tomorrow evening`), /Flat 7.*Saturday, 26 December, evening/);
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['address', SAVED], ['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
+});
+
+test('a move to another city goes to staff with no write, unless the setting is off', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE' });
+  assert.match(await c.say(ADDRESS.replace('400001', '110016')), /Our team will contact you/);
+  assert.deepEqual([c.writes, c.reasons()], [[], ['city_change']]);
+
+  const off = await chat({ reason: 'ADDRESS_ISSUE', env: { CITY_CHANGE_TO_STAFF: '0' } });
+  assert.match(await off.say(ADDRESS.replace('400001', '110016')), /Is this correct/);
+});
+
+test('cash not ready: switches to online payment after yes', async () => {
+  const c = await chat({ reason: 'COD_NOT_READY', ai: { 'can I pay online?': { intent: 'pay_online' } } });
+  assert.match(await c.say('can I pay online?'), /payment link.*Is this correct/);
+  assert.deepEqual(c.writes, []);
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['payment-mode', { mode: 'prepaid' }]]);
+  assert.match(await c.say('can I pay online?'), /already on online payment/);
+  assert.equal(c.writes.length, 1);
+});
+
+test('refused: confirms once, then returns the parcel', async () => {
+  const c = await chat({ reason: 'CUSTOMER_REFUSED', ai: { 'I never ordered this': { intent: 'refuse' } } });
+  assert.match(await c.say('I never ordered this'), /return the parcel.*Is this correct/);
+  await c.say('yes');
+  assert.deepEqual(c.writes.map(([action]) => action), ['rto']);
+});
+
+test('a customer can change from a return to a new delivery before the yes', async () => {
+  const ai = { 'I never ordered this': { intent: 'refuse' }, 'wait my brother ordered it': { intent: 'want_order' }, 'tomorrow morning': book('tomorrow', 'morning') };
+  const c = await chat({ reason: 'CUSTOMER_REFUSED', ai });
+  await c.say('I never ordered this');
+  assert.match(await c.say('wait my brother ordered it'), /Which day and time/);
+  await c.say('tomorrow morning');
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['reattempt', { date: '2026-12-26', slot: 'morning' }]]);
+});
+
+test('after a return, every change goes to staff with no write', async () => {
+  const c = await chat({ reason: 'CUSTOMER_REFUSED', ai: { 'come tomorrow': book('tomorrow', null) } });
+  await c.say('no');
+  await c.say('yes');
+  assert.match(await c.say('come tomorrow'), /Our team will contact you/);
+  assert.deepEqual(c.writes.map(([action]) => action), ['rto']);
+});
+
+test('Sunday is refused and Monday is offered', async () => {
+  const c = await chat({ ai: { 'sunday morning': book('sunday', 'morning') } });
+  assert.match(await c.say('sunday morning'), /do not deliver on Sunday.*Monday, 28 December, morning.*Is this correct/);
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['reattempt', { date: '2026-12-28', slot: 'morning' }]]);
+});
+
+test('a slot that ends before the yes is not booked', async () => {
+  const c = await chat({ ai: { 'today morning': book('today', 'morning') } });
+  await c.say('today morning');
+  c.clock.now = Date.parse('2026-12-25T12:05+05:30');
+  assert.match(await c.say('yes'), /time has ended.*Saturday, 26 December, morning.*Is this correct/);
+  assert.deepEqual(c.writes, []);
+});
+
+test('three changes are booked and the fourth goes to staff', async () => {
+  const ai = Object.fromEntries(['morning', 'afternoon', 'evening'].map((slot) => [`tomorrow ${slot}`, book('tomorrow', slot)]));
+  const c = await chat({ ai });
+  for (const slot of ['morning', 'evening', 'morning', 'afternoon']) {
+    await c.say(`tomorrow ${slot}`);
+    await c.say('yes');
+  }
+  assert.deepEqual(c.writes.map(([, body]) => body.slot), ['morning', 'evening', 'morning', 'afternoon']);
+  assert.match(await c.say('tomorrow evening'), /Our team will contact you/);
+  assert.equal(c.writes.length, 4);
+});
+
+test('no to the confirmation writes nothing and asks again', async () => {
+  const c = await chat({ ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('tomorrow evening');
+  assert.match(await c.say('no'), /Which day and time/);
+  assert.deepEqual(c.writes, []);
+});
+
+test('a yes with hidden words is not taken as a yes', async () => {
+  const c = await chat({ ai: { 'tomorrow evening': book('tomorrow', 'evening'), 'yes but only [X]': { intent: 'confirm' } } });
+  await c.say('tomorrow evening');
+  assert.match(await c.say('yes but only Regus'), /Is this correct/);
+  assert.deepEqual(c.writes, []);
+});
+
+test('STOP opts out, confirms once, and then the agent is silent', async () => {
+  const c = await chat({ ai: { 'come tomorrow': book('tomorrow', null) } });
+  assert.match(await c.say('STOP'), /will not message you again\. This does not cancel your order/);
+  assert.deepEqual(c.writes, [['opt-out', {}]]);
+  assert.equal(await c.say('come tomorrow'), '');
+  assert.equal(await c.say('STOP'), '');
+  assert.deepEqual(c.seen, []);
+  assert.deepEqual(c.reasons(), ['message_after_stop', 'message_after_stop']);
+  assert.deepEqual((await c.agent.start('AWB1', c.tms)).messages, []);
+});
+
+test('STOP holds when the TMS is down', async () => {
+  const c = await chat({ faults: Array(6).fill(500) });
+  assert.match(await c.say('STOP'), /will not message you again/);
+  assert.equal(await c.say('hello'), '');
+  assert.equal(c.reasons()[0], 'opt_out_failed');
+});
+
+test('a customer who opted out elsewhere gets no message', async () => {
+  const c = await chat({ shipment: { opted_out: true } });
+  assert.deepEqual(c.first, []);
+  assert.equal(c.status(), 'stopped');
+});
+
+test('a third failed attempt goes to staff, and STOP still works', async () => {
+  const c = await chat({ ndr: { attempt_no: 3 } });
+  assert.match(c.first[0], /Our team will contact you/);
+  assert.equal(await c.say('tomorrow evening'), '');
+  assert.deepEqual(c.writes, []);
+  await c.say('STOP');
+  assert.deepEqual(c.writes, [['opt-out', {}]]);
+});
+
+test('a lost response books once', async () => {
+  const c = await chat({ faults: ['lost', 500], ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('tomorrow evening');
+  assert.match(await c.say('yes'), /booked/);
+  assert.equal(c.writes.length, 1);
+});
+
+test('a TMS failure is not reported as done', async () => {
+  const c = await chat({ faults: Array(6).fill(500), ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('tomorrow evening');
+  assert.match(await c.say('yes'), /could not confirm it in our system/);
+  assert.deepEqual(c.reasons(), ['write_unknown']);
+});
+
+test('an AI failure or an unclear message goes to staff', async () => {
+  const down = await chat();
+  assert.match(await down.say('hello'), /Our team will contact you/);
+  assert.deepEqual(down.reasons(), ['ai_failed']);
+  const unclear = await chat({ ai: { hello: { intent: 'unclear' } } });
+  await unclear.say('hello');
+  assert.deepEqual(unclear.reasons(), ['unclear']);
+});
+
+test('the privacy question gets an honest answer and the chat goes on', async () => {
+  const c = await chat({ ai: { 'is my data safe?': { intent: 'privacy' } } });
+  assert.match(await c.say('is my data safe?'), /only for this delivery.*Which day and time/);
+});
+
+test('the same question is asked three times at most', async () => {
+  const c = await chat();
+  assert.match(await c.say('yes'), /Which day/);
+  assert.match(await c.say('yes'), /Which day/);
+  assert.match(await c.say('yes'), /Our team will contact you/);
+});
+
+test('two messages that arrive together are handled one at a time', async () => {
+  const c = await chat({ ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
+  const [first, second] = await Promise.all([c.say('tomorrow evening'), c.say('yes')]);
+  assert.match(first, /Is this correct/);
+  assert.match(second, /booked/);
+  assert.equal(c.writes.length, 1);
+});

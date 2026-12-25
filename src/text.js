@@ -46,7 +46,7 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   mai main hu ek do teen char paanch das par pay wo woh ye yeh is us log logo jo jab tab ab hi na ne lo le liya diya de di karke karenge
   denge aayega aaye aaiye bolo bol bata samajh pata naam mandir somvar mangalvar budhvar guruvar shukravar shanivar ravivar itwar
   ghanta ghante mahina hafte agle agla tareekh tarikh samay kripya dhanyavad shukriya maaf kijiyega namaste gali maa
-  match cricket score won weather joke movie news recommend suggest time instead didnt cant wont wasnt isnt isn wasn didn couldn wouldn there any none
+  wait works working company data safe secure privacy private details personal info information match cricket score won weather joke movie news recommend suggest time instead didnt cant wont wasnt isnt isn wasn didn couldn wouldn there any none
   tmrw tmr tommorow tomorow tommorrow morn eve evng mrng aftn pls plz u r ur thnx thx ty hv nd wanna gonna got get give given take took put keep
   could would may might must let lets make about into onto over under up down out same very much many more most few little
   kr krdo krna krenge karwa karwana bhejdo bhejde aajao aajana dedijiye dijiyega krke rakho rakhna raho rahega rahenge jayega jaaye sakta sakte sakti

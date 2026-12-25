@@ -1,0 +1,378 @@
+import { dateProblem, nearestDate, openSlots, resolveDay, today, weekday } from './dates.js';
+import { LANGUAGES, reply } from './replies.js';
+import {
+  detectLanguage, hasPlaceWord, isAddressLike, isCommonOnly, isStop, isUsableLine, mask, parseAddress, plainAnswer, readWhen,
+} from './text.js';
+import { saveToTms } from './writes.js';
+
+const FIRST_QUESTION = {
+  CUSTOMER_NOT_REACHABLE: 'when',
+  FUTURE_DELIVERY_REQUESTED: 'when',
+  ADDRESS_ISSUE: 'address',
+  COD_NOT_READY: 'pay',
+  CUSTOMER_REFUSED: 'want',
+};
+const ADDRESS_QUESTIONS = ['address', 'pincode', 'landmark'];
+const MAX_REPEATS = 2;
+
+// Status: active, resolved, staff (a person must act, the agent is silent) or stopped (opted out, silent for good).
+export function createAgent({ store, llm, settings, now = Date.now }) {
+  const queues = new Map();
+
+  // One message at a time for each parcel.
+  function inOrder(key, task) {
+    const turn = (queues.get(key) ?? Promise.resolve()).then(task);
+    const settled = turn.catch(() => {}).then(() => {
+      if (queues.get(key) === settled) queues.delete(key);
+    });
+    queues.set(key, settled);
+    return turn;
+  }
+
+  // Returns null when the TMS does not know the parcel.
+  async function start(awb, tms) {
+    const ndr = await tms.getNdr(awb);
+    if (!ndr) return null;
+    return inOrder(ndr.ndr_id, async () => {
+      const shipment = await tms.getShipment(awb);
+      const reason = ndr.reason_code in FIRST_QUESTION ? ndr.reason_code : 'CUSTOMER_NOT_REACHABLE';
+      const chat = {
+        ndr,
+        status: 'active',
+        language: LANGUAGES.includes(ndr.customer?.preferred_language) ? ndr.customer.preferred_language : 'en',
+        state: { asking: FIRST_QUESTION[reason], want: {}, confirming: null, repeats: 0 },
+      };
+      if (reason === 'ADDRESS_ISSUE') chat.state.want.address = {};
+      chat.id = store.addConversation(chat);
+
+      const turn = createTurn(chat, tms);
+      let messages;
+      if (shipment.opted_out || wrote(ndr, 'opt-out')) {
+        chat.status = 'stopped';
+        messages = [];
+      } else if (ndr.attempt_no > settings.maxAgentAttempt) {
+        messages = turn.toStaff('attempt_limit');
+      } else if (shipment.status === 'RTO_CONFIRMED' || wrote(ndr, 'rto')) {
+        messages = turn.toStaff('already_returned');
+      } else {
+        messages = [reply(chat.language, reason, { brand: ndr.brand })];
+      }
+      return { conversationId: chat.id, messages: finish(chat, messages) };
+    });
+  }
+
+  function receive(id, text, tms) {
+    const { ndr_id: ndrId } = store.getConversation(id);
+    return inOrder(ndrId, async () => {
+      const chat = store.getConversation(id);
+      store.addEvent(id, 'customer', { text });
+      return finish(chat, await createTurn(chat, tms).handle(text));
+    });
+  }
+
+  function finish(chat, messages) {
+    store.saveConversation(chat);
+    for (const text of messages) store.addEvent(chat.id, 'agent', { text });
+    return messages;
+  }
+
+  // A rejected write changed nothing. An unknown one may have.
+  function wrote(ndr, action) {
+    return store.writes(ndr.ndr_id).some((w) => w.action === action && w.status !== 'rejected');
+  }
+
+  function createTurn(chat, tms) {
+    const { ndr, state } = chat;
+    const say = (name, values) => reply(chat.language, name, values);
+    const wantBefore = JSON.stringify(state.want);
+    let saving = false;
+
+    function toStaff(reason, text = 'staff') {
+      chat.status = 'staff';
+      state.confirming = null;
+      store.addEvent(chat.id, 'needs_staff', { reason });
+      return [say(text)];
+    }
+
+    // The same question, with nothing new from the customer, is asked three times at most.
+    function ask(question, notes = [], values = {}) {
+      const repeated = state.asking === question && JSON.stringify(state.want) === wantBefore;
+      state.repeats = repeated ? state.repeats + 1 : 0;
+      if (state.repeats > MAX_REPEATS) return toStaff('no_clear_answer');
+      state.asking = question;
+      if (question !== 'confirm') state.confirming = null;
+      chat.status = 'active';
+      const text = question === 'confirm' ? `${summary()} ${say('is_correct')}` : say(`ask_${question}`, values);
+      return [[...notes, text].join(' ')];
+    }
+
+    function summary() {
+      return state.confirming.map(([action, body]) => {
+        if (action === 'address') {
+          const address = [body.line1, body.landmark, `${body.city} ${body.pincode}`].filter(Boolean).join(', ');
+          return say('sum_address', { address });
+        }
+        return say({ reattempt: 'sum_when', 'payment-mode': 'sum_prepaid', rto: 'sum_rto' }[action], body);
+      }).join(' ');
+    }
+
+    async function stop() {
+      // Silence comes first: it must hold even if the TMS call fails or the server stops.
+      chat.status = 'stopped';
+      state.confirming = null;
+      store.saveConversation(chat);
+      try {
+        await saveToTms({ store, tms, ndr, action: 'opt-out', body: {} });
+        store.addEvent(chat.id, 'write', { action: 'opt-out' });
+      } catch (error) {
+        store.addEvent(chat.id, 'needs_staff', { reason: 'opt_out_failed', code: error.code ?? null });
+      }
+      return [say('stopped')];
+    }
+
+    // Returns { intent, day, slot, address }. Only masked everyday text reaches the AI.
+    async function understand(text) {
+      const answer = plainAnswer(text);
+      if (answer) return { intent: answer };
+
+      const aboutAddress = ADDRESS_QUESTIONS.includes(state.asking);
+      if (state.asking === 'landmark' && isCommonOnly(text) && hasPlaceWord(text) && !/\b(no|not|nahi|nahin)\b|नहीं|இல்லை/iu.test(text)) {
+        return { intent: 'address', address: { landmark: parseAddress(text).landmark ?? text.trim() } };
+      }
+      if ((aboutAddress || isAddressLike(text)) && !isCommonOnly(text)) return readAddress(text, aboutAddress);
+
+      const masked = mask(text);
+      const result = await llm.classify({
+        today: `${weekday(today(now()))} ${today(now())}`,
+        question: state.asking,
+        confirming: state.confirming?.map(([action]) => action) ?? null,
+        message: masked,
+      });
+      store.addEvent(chat.id, 'ai', result);
+      if (!detectLanguage(text)) chat.language = result.language;
+      // A yes with hidden words can hold a condition that the AI did not see.
+      if (result.intent === 'confirm' && /\[[A-Z]+\]/.test(masked)) return { intent: 'ask_again' };
+      return result;
+    }
+
+    function readAddress(text, aboutAddress) {
+      const found = parseAddress(text);
+      const when = readWhen(text);
+      const address = {};
+      if (found.pincode) address.pincode = found.pincode;
+      if (found.badPincode) address.badPincode = found.badPincode;
+      if (found.landmark) address.landmark = found.landmark;
+      if (state.asking === 'landmark' && !Object.keys(address).length) address.landmark = found.line1 ?? text.trim();
+      else if (found.line1 && (/\d/.test(found.line1) || hasPlaceWord(found.line1))) address.line1 = found.line1;
+      const isAddress = aboutAddress || address.pincode || address.badPincode || address.line1;
+      if (isAddress && Object.keys(address).length) return { intent: 'address', address, ...when };
+      return when.day ? { intent: 'reschedule', ...when } : { intent: 'ask_again' };
+    }
+
+    async function handle(text) {
+      if (chat.status === 'stopped') {
+        store.addEvent(chat.id, 'needs_staff', { reason: 'message_after_stop' });
+        return [];
+      }
+      if (!isAddressLike(text)) chat.language = detectLanguage(text) ?? chat.language;
+      else if (/[\u0900-\u097f\u0b80-\u0bff]/.test(text)) chat.language = detectLanguage(text);
+      if (isStop(text)) return stop();
+      if (chat.status === 'staff') return [];
+
+      let message;
+      try {
+        message = await understand(text);
+      } catch (error) {
+        store.addEvent(chat.id, 'error', { source: 'ai', message: error.message });
+        return toStaff('ai_failed');
+      }
+      try {
+        return await act(message);
+      } catch (error) {
+        if (error.name !== 'TmsError') throw error;
+        store.addEvent(chat.id, 'error', { source: 'tms', status: error.status, code: error.code });
+        if (error.code === 'OPTED_OUT') {
+          chat.status = 'stopped';
+          return [];
+        }
+        // The note tells staff that the TMS may hold the change already.
+        return saving ? toStaff(error.retryable ? 'write_unknown' : 'write_refused', 'staff_write') : toStaff('tms_failed');
+      }
+    }
+
+    async function act({ intent, day, slot, address }) {
+      const { want } = state;
+      const changes = ['reschedule', 'change_address', 'address', 'pay_online', 'refuse', 'want_order'];
+      if (changes.includes(intent) && wrote(ndr, 'rto')) return toStaff('change_after_return');
+
+      switch (intent) {
+        case 'stop':
+          return stop();
+        case 'confirm':
+          return confirm();
+        case 'deny':
+          return deny();
+        case 'reschedule':
+        case 'want_order':
+          delete want.rto;
+          if (!day && !slot && want.address) break;
+          delete want.prepaid;
+          setWhen(day, slot);
+          break;
+        case 'change_address':
+        case 'address':
+          delete want.rto;
+          want.address = { ...want.address, ...address };
+          if (address?.pincode) delete want.address.badPincode;
+          else if (address?.badPincode) delete want.address.pincode;
+          if (day) setWhen(day, slot);
+          break;
+        case 'pay_online':
+          delete want.rto;
+          if (ndr.payment_mode !== 'COD' || wrote(ndr, 'payment-mode')) {
+            want.when ??= {};
+            return advance([say('already_prepaid')]);
+          }
+          want.prepaid = true;
+          if (day || slot) setWhen(day, slot);
+          else if (!want.when?.date || !want.when.slot) delete want.when;
+          break;
+        case 'refuse':
+          state.want = { rto: true };
+          break;
+        case 'privacy':
+          return state.asking ? repeat([say('privacy')]) : [say('privacy')];
+        case 'thanks':
+          return state.asking ? repeat() : [say('thanks')];
+        case 'ask_again':
+          return repeat();
+        default:
+          // v0 never guesses. Discounts, abuse and off-topic get their own replies in v1.
+          return toStaff(intent);
+      }
+      return advance();
+    }
+
+    function setWhen(day, slot) {
+      const when = (state.want.when ??= {});
+      const date = day ? resolveDay(day, now()) : null;
+      if (date) when.date = date;
+      if (slot) when.slot = slot;
+    }
+
+    function repeat(notes) {
+      if (state.asking === 'slot') return advance(notes);
+      return ask(state.asking ?? 'when', notes);
+    }
+
+    function deny() {
+      const { want } = state;
+      if (state.confirming) {
+        state.confirming = null;
+        if (want.address) {
+          state.want = { address: {}, ...(want.when && { when: want.when }) };
+          return ask('address');
+        }
+        state.want = { when: {} };
+        return ask('when');
+      }
+      if (state.asking === 'want') {
+        state.want = { rto: true };
+        return advance();
+      }
+      if (state.asking === 'landmark') {
+        want.address.noLandmark = true;
+        return advance();
+      }
+      if (state.asking === 'pay') {
+        want.when = {};
+        return advance();
+      }
+      return state.asking ? repeat() : [say('thanks')];
+    }
+
+    // Asks for the next missing detail, or asks the customer to confirm.
+    async function advance(notes = []) {
+      const { want } = state;
+      const writes = [];
+
+      if (want.address) {
+        const a = want.address;
+        if (a.badPincode) {
+          notes.push(say('bad_pincode', { pincode: a.badPincode }));
+          delete a.badPincode;
+        }
+        if (a.pincode) {
+          const { valid, serviceable } = await tms.getPincode(a.pincode);
+          if (!valid || !serviceable) {
+            notes.push(say(valid ? 'not_served' : 'bad_pincode', { pincode: a.pincode }));
+            delete a.pincode;
+          }
+        }
+        if (!isUsableLine(a.line1)) return ask('address', notes);
+        if (!a.pincode) return ask('pincode', notes);
+        if (settings.cityChangeToStaff && a.pincode.slice(0, 3) !== ndr.address.pincode.slice(0, 3)) return toStaff('city_change');
+        if (!a.landmark && !a.noLandmark) return ask('landmark', notes);
+        writes.push(['address', { line1: a.line1, landmark: a.landmark ?? '', city: ndr.address.city, pincode: a.pincode }]);
+      }
+
+      if (want.when) {
+        const { when } = want;
+        if (!when.date) return ask(when.slot ? 'day' : 'when', notes);
+        const problem = dateProblem(when.date, when.slot, now(), settings.slotEnds);
+        if (problem) {
+          when.date = nearestDate(when.date, when.slot, now(), settings.slotEnds);
+          notes.push(say(problem, { date: when.date }));
+        }
+        if (!when.slot) return ask('slot', notes, { date: when.date, slots: openSlots(when.date, now(), settings.slotEnds) });
+
+        const booked = store.writes(ndr.ndr_id).filter((w) => w.action === 'reattempt' && w.status !== 'rejected');
+        const last = booked.at(-1);
+        if (last?.status === 'done' && last.body.date === when.date && last.body.slot === when.slot && !writes.length) {
+          return settle([say('already_booked', when)]);
+        }
+        if (booked.length >= settings.maxBookings) return toStaff('booking_limit');
+        writes.push(['reattempt', { date: when.date, slot: when.slot }]);
+      }
+
+      if (want.prepaid) writes.push(['payment-mode', { mode: 'prepaid' }]);
+      if (want.rto) writes.push(['rto', { reason: 'Customer refused or did not order' }]);
+      if (!writes.length) return ask('when', notes);
+
+      state.confirming = writes;
+      return ask('confirm', notes);
+    }
+
+    function settle(messages) {
+      chat.status = 'resolved';
+      Object.assign(state, { asking: null, want: {}, confirming: null, repeats: 0 });
+      return messages;
+    }
+
+    async function confirm() {
+      if (!state.confirming) {
+        if (state.asking === 'pay') return act({ intent: 'pay_online' });
+        if (state.asking === 'want') return act({ intent: 'want_order' });
+        return state.asking ? repeat() : [say('thanks')];
+      }
+      const writes = state.confirming;
+      const slot = writes.find(([action]) => action === 'reattempt')?.[1];
+      // Time has passed since we asked, so check the slot again.
+      if (slot && dateProblem(slot.date, slot.slot, now(), settings.slotEnds)) return advance();
+
+      saving = true;
+      for (const [action, body] of writes) {
+        await saveToTms({ store, tms, ndr, action, body });
+        store.addEvent(chat.id, 'write', { action, body });
+      }
+      saving = false;
+      if (writes.some(([action]) => action === 'address') && !slot) store.addEvent(chat.id, 'needs_staff', { reason: 'address_fixed_no_slot' });
+      const done = { address: 'done_address', reattempt: 'done_when', 'payment-mode': 'done_prepaid', rto: 'done_rto' };
+      return settle([writes.map(([action, body]) => say(done[action], body)).join(' ')]);
+    }
+
+    return { handle, toStaff };
+  }
+
+  return { start, receive };
+}
