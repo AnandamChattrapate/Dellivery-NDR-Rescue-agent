@@ -74,7 +74,7 @@ The first deployment can fail before steps 4 and 6 are complete. This is correct
 | `EVAL_HOOKS` | `1`, because the automated tests need the endpoints |
 | `CITY_CHANGE_TO_STAFF` | `0` for the automated tests, `1` for real customers. See `decisions.md`. |
 
-Railway sets `PORT`. The `Dockerfile` sets `DB_PATH`. The service does not need `TMS_API_KEY` yet, because each test sends its own key.
+Railway sets `PORT`. The `Dockerfile` sets `DB_PATH`. `TMS_API_KEY` is optional for now, because each test sends its own key. The service keeps test keys in memory only. After a restart, an open test chat cannot save to the TMS, so its next change goes to staff.
 
 ## Checks after deployment
 

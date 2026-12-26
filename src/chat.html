@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Delivery help</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; max-width: 640px; margin-inline: auto; background: #efeae2; color: #111b21; font: 16px/1.4 system-ui, sans-serif; }
+  header { background: #075e54; color: #fff; padding: 12px 16px; }
+  h1 { margin: 0; font-size: 18px; }
+  header p { margin: 0; font-size: 13px; }
+  main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .message { max-width: 82%; padding: 8px 12px; border-radius: 10px; background: #fff; align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .message.customer { background: #d9fdd3; align-self: flex-end; }
+  .message time { display: block; font-size: 12px; color: #54656f; text-align: right; }
+  #note { margin: 0; padding: 0 16px 8px; min-height: 28px; font-size: 14px; color: #3b4a54; }
+  form { display: flex; gap: 8px; padding: 8px; background: #f0f2f5; }
+  textarea { flex: 1; min-width: 0; font: inherit; padding: 10px 14px; border: 1px solid #8696a0; border-radius: 20px; resize: none; }
+  button { font: inherit; min-width: 72px; border: 0; border-radius: 20px; background: #075e54; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header><h1 id="brand">Your order</h1><p>Delivery help</p></header>
+<main id="messages" role="log" aria-label="Messages" tabindex="0"></main>
+<p id="note" role="status"></p>
+<form id="form">
+  <textarea id="text" rows="1" maxlength="2000" aria-label="Message" placeholder="Message" enterkeyhint="send" required></textarea>
+  <button id="send">Send</button>
+</form>
+<script>
+  const [brand, list, note, form, input, send] = ['brand', 'messages', 'note', 'form', 'text', 'send'].map((id) => document.getElementById(id));
+  const url = `/api/chat/${location.pathname.split('/').pop()}/messages`;
+  let shown = [];
+  let sending = false;
+  const sentCount = () => shown.filter((m) => m.from === 'customer').length;
+
+  function show(from, text, at) {
+    const bubble = document.createElement('div');
+    bubble.className = `message ${from}`;
+    bubble.textContent = text;
+    const time = document.createElement('time');
+    time.textContent = new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    bubble.append(time);
+    list.append(bubble);
+    list.scrollTop = list.scrollHeight;
+    return bubble;
+  }
+
+  async function refresh() {
+    const res = await fetch(url);
+    if (res.status === 404) {
+      note.textContent = 'This chat link is not valid.';
+      form.hidden = true;
+      return;
+    }
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const chat = await res.json();
+    brand.textContent = document.title = chat.brand;
+    for (const m of chat.messages.slice(shown.length)) show(m.from, m.text, m.at);
+    shown = chat.messages;
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || sending) return;
+    sending = send.disabled = true;
+    const before = sentCount();
+    const draft = show('customer', text, Date.now());
+    input.value = '';
+    note.textContent = 'Typing…';
+    let failed = false;
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      failed = !res.ok;
+    } catch { failed = true; }
+    draft.remove();
+    try { await refresh(); } catch { failed = true; }
+    // The server can have the message although its answer was lost. Then the reply arrives with the next refresh.
+    const lost = failed && sentCount() === before;
+    if (lost && !input.value) input.value = text;
+    note.textContent = lost ? 'Not sent. Please try again.' : '';
+    sending = send.disabled = false;
+    input.focus();
+  });
+
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
+  });
+
+  // Reminders arrive without a message from the customer.
+  async function poll() {
+    if (!sending) await refresh().catch(() => {});
+    if (!form.hidden) setTimeout(poll, 5000);
+  }
+  poll();
+</script>
+</body>
+</html>

@@ -17,7 +17,7 @@ const agent = createAgent({
 });
 const createTms = (apiKey) => createTmsClient({ baseUrl: env.TMS_BASE_URL, apiKey });
 
-const server = createServer({ agent, createTms, evalHooks: env.EVAL_HOOKS === '1' })
+const server = createServer({ agent, createTms, tmsApiKey: env.TMS_API_KEY, evalHooks: env.EVAL_HOOKS === '1' })
   .listen(port, () => console.log(`Listening on port ${port}`));
 
 // The reminder uses no TMS call and no AI call.

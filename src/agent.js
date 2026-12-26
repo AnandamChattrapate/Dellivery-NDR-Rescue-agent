@@ -71,6 +71,15 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
     });
   }
 
+  // What the customer can see. Returns null for an unknown chat.
+  function history(id) {
+    const chat = store.getConversation(id);
+    if (!chat) return null;
+    const messages = store.events(id).filter(({ type }) => type === 'customer' || type === 'agent')
+      .map(({ type, at, data }) => ({ from: type, text: data.text, at }));
+    return { brand: chat.ndr.brand, messages };
+  }
+
   // Sends the one reminder to each silent chat. A chat that is silent again after it goes to staff.
   // Resolves to the number of chats that changed.
   async function remind() {
@@ -414,5 +423,5 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
     return { handle, toStaff };
   }
 
-  return { start, receive, remind };
+  return { start, receive, remind, history };
 }

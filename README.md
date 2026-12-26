@@ -2,7 +2,7 @@
 
 An agent that contacts customers after a failed delivery, fixes the problem in chat, and writes the result to the transport system (TMS).
 
-Status: v1. The chat works through the eval endpoints for all five failure reasons, in English, Hinglish, Hindi and Tamil. After 30 minutes of silence the service saves one reminder, then the case goes to staff. The customer chat page, the poller and the staff console do not exist yet. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
+Status: v1. The chat works on the customer chat page and through the eval endpoints, for all five failure reasons, in English, Hinglish, Hindi and Tamil. After 30 minutes of silence the service saves one reminder, then the case goes to staff. The poller and the staff console do not exist yet. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
 
 ## Run
 
@@ -26,6 +26,19 @@ npm test
 ## Deploy
 
 See the [deployment guide](docs/deployment.md).
+
+## Customer chat page
+
+Each chat has its own page: `/chat/{conversation_id}`. It works on a phone, shows the whole chat, and shows new messages, such as the reminder, within 5 seconds.
+
+The random id in the link is the only protection, so anyone with the link can read and answer the chat. Do not share it.
+
+Nothing sends the link to the customer yet. For now, start a chat with the eval endpoint below, then open the page with its `conversation_id`.
+
+| Request | Response |
+|---|---|
+| `GET /api/chat/{id}/messages` | `{"brand","messages":[{"from","text","at"}]}`, with `from` as `agent` or `customer` |
+| `POST /api/chat/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}`, after the TMS write has finished |
 
 ## Eval endpoints
 
