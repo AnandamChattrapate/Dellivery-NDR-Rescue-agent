@@ -6,24 +6,23 @@
 <meta name="robots" content="noindex">
 <title>NDR console</title>
 <style>
-  :root { --ink: #17211e; --muted: #56655f; --line: #dde4e0; --brand: #1f5a4c; --wait: #a13a12; }
+  :root { --ink: #1a1f29; --muted: #5a6372; --line: #e2e5ea; --brand: #2457d6; --wait: #8a4b00; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: #f2f5f3; }
-  button, select, input, textarea { font: inherit; color: inherit; min-width: 0; min-height: 40px; padding: 8px 14px; border: 1px solid #83918b; border-radius: 8px; background: #fff; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: #f6f7f9; }
+  button, select, input, textarea { font: inherit; color: inherit; min-width: 0; min-height: 40px; padding: 8px 14px; border: 1px solid #c3c9d3; border-radius: 8px; background: #fff; }
   button { cursor: pointer; font-weight: 600; }
-  button:hover { background: #eef3f0; }
+  button:hover { background: #f1f3f6; }
   button:disabled { opacity: .5; cursor: default; }
   button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-  button.primary:hover { background: #174639; }
-  header { background: var(--brand); color: #fff; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 32px; padding: 12px 20px 0; }
+  button.primary:hover { background: #1c46b0; }
+  header { background: #fff; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 32px; padding: 12px 20px 0; }
   h1 { font-size: 19px; margin: 0; padding-bottom: 12px; }
   h2 { font-size: 19px; margin: 0; }
   nav { display: flex; gap: 4px; }
-  nav button { border: 0; border-radius: 10px 10px 0 0; background: none; color: #fff; padding: 10px 18px; }
-  nav button:hover { background: #2f6f5f; }
-  nav button[aria-pressed=true] { background: #fff; color: var(--ink); }
-  #count { display: inline-block; min-width: 24px; margin-left: 6px; padding: 0 7px; border-radius: 12px; background: var(--wait); color: #fff; font-size: 13px; text-align: center; }
+  nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 10px 14px; }
+  nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--ink); }
+  #count { display: inline-block; min-width: 24px; margin-left: 6px; padding: 0 7px; border-radius: 12px; background: #c9281c; color: #fff; font-size: 13px; text-align: center; }
   #overview { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px; }
   #metrics { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 0; }
   #metrics div { display: flex; flex-direction: column-reverse; }
@@ -37,28 +36,27 @@
   #order { padding: 12px 16px; border-bottom: 1px solid var(--line); }
   #chats { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
   #chats button { width: 100%; text-align: left; font-weight: 400; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 16px; display: block; }
-  #chats button[aria-current] { background: #dfeee8; }
+  #chats button[aria-current] { background: #e9f0fe; }
   #chats strong { font-size: 16px; line-height: 1.35; }
   #none { margin: 0; padding: 40px 20px; text-align: center; color: var(--muted); }
   .row { display: flex; justify-content: space-between; gap: 12px; }
-  .badge { flex: none; align-self: flex-start; font-size: 13px; font-weight: 600; padding: 1px 9px; border-radius: 12px; background: #e6ebe8; }
-  .badge.waiting { background: #fbe6dc; color: var(--wait); }
-  .badge.resolved { background: #d8efdf; color: #17592c; }
-  .badge.staff { background: #dbe8fb; color: #1e4079; }
+  .badge { flex: none; align-self: flex-start; font-size: 13px; font-weight: 600; padding: 1px 9px; border-radius: 12px; background: #eceef2; color: #434b59; }
+  .badge.waiting { background: #fff0d1; color: var(--wait); }
+  .badge.resolved { background: #dff3e5; color: #17592c; }
+  .badge.staff { background: #e3ecfe; color: #1f449c; }
   main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   #details { padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--line); }
   #details p { margin: 4px 0 0; }
-  #details #why { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fbe6dc; max-width: 720px; overflow-wrap: anywhere; }
-  #why strong { color: var(--wait); }
+  #details #why { margin-top: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #f0d9a4; background: #fffaee; max-width: 720px; overflow-wrap: anywhere; }
   #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
   #actions a { color: var(--brand); padding: 8px; }
   #timeline { list-style: none; flex: 1; overflow-y: auto; margin: 0; padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
   #timeline li { max-width: min(75%, 560px); padding: 8px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
   #timeline .customer { align-self: flex-start; }
-  #timeline .agent, #timeline .staff { align-self: flex-end; background: #dcf0e2; border-color: #c3e0cc; }
-  #timeline .staff { background: #dbe8fb; border-color: #c0d4f0; }
+  #timeline .agent, #timeline .staff { align-self: flex-end; background: #eceef2; border-color: #dcdfe5; }
+  #timeline .staff { background: #dfe9fe; border-color: #c5d6fb; }
   #timeline .note { align-self: center; max-width: 90%; background: none; border: 0; padding: 0; font-size: 13px; color: var(--muted); text-align: center; }
-  #timeline .alert { color: var(--wait); font-weight: 600; background: #fbe6dc; padding: 4px 12px; }
+  #timeline .alert { color: var(--wait); font-weight: 600; background: #fff0d1; padding: 4px 12px; }
   time { font-size: 13px; color: var(--muted); display: block; }
   .note time { display: inline; color: inherit; }
   .row time { flex: none; }
@@ -240,10 +238,11 @@
       `${REASON[c.reason] ?? c.reason}, attempt ${c.attempt}, ${c.paymentMode}`,
     ].filter(Boolean).join(' · ');
     $('take_over').hidden = c.status === 'stopped' || taken;
+    $('close').classList.toggle('primary', c.status === 'stopped');
     $('hand_back').hidden = $('reply').hidden = !taken;
     showWhy(c);
     $('help').textContent = taken ? 'You answer the customer now. The agent is silent until you hand back.'
-      : c.status === 'stopped' ? 'The customer opted out, so nobody can message them. Mark as done removes the case from the list.'
+      : c.status === 'stopped' ? 'There is no Take over here. The customer wrote STOP, so nobody can message them, not even staff. Read the message, then select Mark as done.'
         : 'Take over: the agent stops, and you answer the customer. Mark as done: you close the case.';
     $('link').href = `/chat/${c.id}`;
     const now = JSON.stringify(c.timeline);
