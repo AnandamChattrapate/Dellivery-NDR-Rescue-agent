@@ -131,6 +131,18 @@ test('the staff queue starts with the longest wait, and new activity does not mo
   assert.deepEqual((await list()).chats.map((c) => c.awb).slice(0, 3), ['OLD3', 'OLD1', 'OLD2']);
 });
 
+test('customers who did not reply have their own list', async (t) => {
+  const c = await serve(t);
+  c.clock.now += 30 * 60_000;
+  await c.agent.remind(c.tms);
+  c.clock.now += 240 * 60_000;
+  await c.agent.remind(c.tms);
+  assert.deepEqual((await c.list('?status=waiting')).chats, []);
+  const { chats, metrics } = await c.list('?status=no_reply');
+  assert.deepEqual(chats.map((x) => x.id), [c.id]);
+  assert.deepEqual([metrics.waiting, metrics.noReply], [0, 1]);
+});
+
 test('the customer sees when the team takes the case, but no notice after STOP', async (t) => {
   const notices = (c) => c.agent.history(c.id).messages.filter((m) => m.from === 'notice').map((m) => m.text);
   const c = await serve(t);
@@ -153,7 +165,7 @@ test('the metrics count parcels, time and cost', async (t) => {
   await c.say('yes');
   const { metrics } = await c.list();
   assert.deepEqual(metrics, {
-    contacted: 1, replied: 1, resolved: 1, rescued: 1, returned: 0, stopped: 0, waiting: 0, rescuedPercent: 100, medianMinutes: 30, costPerRescueInr: 0,
+    contacted: 1, replied: 1, resolved: 1, rescued: 1, returned: 0, stopped: 0, waiting: 0, noReply: 0, rescuedPercent: 100, medianMinutes: 30, costPerRescueInr: 0,
   });
 });
 

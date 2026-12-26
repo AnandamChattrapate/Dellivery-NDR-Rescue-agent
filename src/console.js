@@ -38,7 +38,7 @@ export function createConsole({ store, agent, usdToInr }) {
     const median = !minutes.length ? null : minutes.length % 2 ? minutes[mid] : (minutes[mid - 1] + minutes[mid]) / 2;
     return {
       contacted: m.contacted, replied: m.replied, resolved: m.resolved, rescued: m.rescued, returned: m.returned, stopped: m.stopped,
-      waiting: m.waiting,
+      waiting: m.waiting, noReply: m.noReply,
       rescuedPercent: m.contacted ? Math.round((100 * m.rescued) / m.contacted) : null,
       medianMinutes: median,
       costPerRescueInr: m.rescued ? (m.costUsd * usdToInr) / m.rescued : null,

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createAgent } from '../src/agent.js';
 import { loadSettings } from '../src/settings.js';
 import { createStore } from '../src/store.js';
+import { TmsError } from '../src/tms.js';
 import { fakeTms } from './fake-tms.js';
 
 const FRIDAY = Date.parse('2026-12-25T10:00+05:30');
@@ -313,7 +314,7 @@ const MINUTE = 60_000;
 async function wait(c, minutes) {
   c.clock.now += minutes * MINUTE;
   const before = c.store.events(c.conversationId).length;
-  await c.agent.remind();
+  await c.agent.remind(c.tms);
   return c.store.events(c.conversationId).slice(before).filter((e) => e.type === 'agent').map((e) => e.data.text);
 }
 
@@ -323,11 +324,58 @@ test('no reply: one reminder after 30 minutes, then staff, and nothing is writte
   const [text, ...more] = await wait(c, 1);
   assert.match(text, /reminder about your Acme order.*Which day and time/);
   assert.deepEqual(more, []);
-  assert.deepEqual(await wait(c, 29), []);
+  assert.deepEqual(await wait(c, 239), []);
   assert.equal(c.status(), 'active');
   assert.deepEqual(await wait(c, 1), []);
   assert.deepEqual([c.status(), c.reasons(), c.writes], ['staff', ['no_reply'], []]);
   assert.deepEqual(await wait(c, 600), []);
+});
+
+test('a new failure: the one reminder waits until a day before the parcel can go back', async () => {
+  const c = await chat({ ndr: { attempted_at: new Date(Date.parse('2026-12-25T10:00+05:30')).toISOString() } });
+  assert.deepEqual(await wait(c, 48 * 60 - 1), []);
+  assert.equal(c.status(), 'active');
+  assert.match((await wait(c, 1))[0], /may go back to the seller/);
+  await wait(c, 240);
+  assert.deepEqual([c.status(), c.reasons()], ['staff', ['no_reply']]);
+});
+
+test('no reminder and no handover when the TMS shows that the parcel is no longer a failed delivery', async () => {
+  const c = await chat({ shipment: { status: 'DELIVERED' } });
+  assert.deepEqual(await wait(c, 30), []);
+  assert.deepEqual([c.status(), c.reasons()], ['resolved', []]);
+  const stopped = await chat();
+  stopped.tms.getShipment = async () => ({ status: 'NDR', opted_out: true });
+  assert.deepEqual(await wait(stopped, 30), []);
+  assert.equal(stopped.status(), 'stopped');
+});
+
+test('the reminder waits when the TMS does not answer, and does not stop the other chats', async () => {
+  const c = await chat();
+  const { getShipment } = c.tms;
+  c.tms.getShipment = async () => { throw new TmsError('down', { status: 500, retryable: true }); };
+  await assert.rejects(wait(c, 30), { name: 'TmsError' });
+  assert.equal(c.status(), 'active');
+  c.tms.getShipment = getShipment;
+  assert.equal((await wait(c, 1)).length, 1);
+});
+
+test('a late reply returns the case to the agent, but not after a person took it over', async () => {
+  const late = async () => { const c = await chat(); await wait(c, 30); await wait(c, 240); assert.equal(c.status(), 'staff'); return c; };
+  const c = await late();
+  assert.match(await c.say('tomorrow evening'), /Is this correct/);
+  assert.equal(c.status(), 'active');
+  assert.deepEqual(c.store.listChats({ status: 'no_reply' }), []);
+  await c.say('yes');
+  assert.equal(c.writes.length, 1);
+
+  const taken = await late();
+  await taken.agent.staffAct(taken.conversationId, { action: 'take_over', by: 'Fatima' });
+  assert.equal(await taken.say('tomorrow evening'), '');
+
+  const stopped = await late();
+  assert.match(await stopped.say('STOP'), /does not cancel/);
+  assert.equal(stopped.status(), 'stopped');
 });
 
 test('the reminder repeats an open confirmation, and yes still books it', async () => {
@@ -342,7 +390,7 @@ test('a chat gets one reminder at most, also when the customer replies in betwee
   const c = await chat();
   assert.equal((await wait(c, 30)).length, 1);
   await c.say('tomorrow');
-  assert.deepEqual(await wait(c, 29), []);
+  assert.deepEqual(await wait(c, 239), []);
   assert.deepEqual(await wait(c, 1), []);
   assert.deepEqual([c.status(), c.reasons()], ['staff', ['no_reply']]);
 });
@@ -370,7 +418,7 @@ test('a message that arrives just before the check prevents the reminder', async
   const c = await chat();
   c.clock.now += 30 * MINUTE;
   const answer = c.say('tomorrow evening');
-  const reminded = c.agent.remind();
+  const reminded = c.agent.remind(c.tms);
   assert.match(await answer, /Is this correct/);
   assert.equal(await reminded, 0);
 });

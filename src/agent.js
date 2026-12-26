@@ -121,29 +121,60 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
     });
   }
 
-  // Sends the one reminder to each silent chat. A chat that is silent again after it goes to staff.
-  // Resolves to the number of chats that changed.
-  async function remind() {
-    const silentIds = () => store.silentChats(now() - settings.reminderMinutes * 60_000);
-    const changed = await Promise.all(silentIds().map((id) => inOrder(store.getConversation(id).ndr_id, () => {
-      // A message from the customer may have been in the queue before us.
-      if (!silentIds().includes(id)) return false;
-      const chat = store.getConversation(id);
-      if (wrote(chat.ndr, 'opt-out')) {
-        chat.status = 'stopped'; // the customer said STOP in another chat about this parcel
-        finish(chat, []);
-      } else if (chat.state.reminded) {
-        chat.status = 'staff';
-        store.addEvent(id, 'needs_staff', { reason: 'no_reply' });
-        finish(chat, []);
-      } else {
-        chat.state.reminded = true;
-        const text = reply(chat.language, 'reminder', { brand: chat.ndr.brand });
-        finish(chat, [[text, chat.state.question].filter(Boolean).join(' ')]);
+  // True when a silent chat must get its one reminder, or go to staff after it.
+  function isDue(id) {
+    const { status, ndr, state } = store.getConversation(id);
+    const lastAt = store.events(id).findLast((e) => e.type === 'customer' || e.type === 'agent')?.at;
+    if (status !== 'active' || lastAt === undefined) return false;
+    const silent = now() - lastAt;
+    if (state.reminded) return silent >= settings.staffAfterMinutes * 60_000;
+    const remindAt = Date.parse(ndr.attempted_at) + (settings.returnAfterHours - 24) * 3_600_000;
+    return silent >= settings.reminderMinutes * 60_000 && !(now() < remindAt); // an unknown failure time counts as old
+  }
+
+  // Sends the one reminder to each silent chat, a day before the parcel can go back. Then staff get the case.
+  // With `tms`, it first checks that the parcel is still a failed delivery. Resolves to the number of chats that changed.
+  async function remind(tms) {
+    let changed = 0;
+    let failure;
+    const shortest = Math.min(settings.reminderMinutes, settings.staffAfterMinutes) * 60_000;
+    // One at a time, so that the checks do not hold up the TMS calls of customers who write.
+    for (const id of store.silentChats(now() - shortest).filter(isDue)) {
+      try {
+        if (await inOrder(store.getConversation(id).ndr_id, () => remindOne(id, tms))) changed++;
+      } catch (error) {
+        failure = error; // the next check tries again
       }
-      return true;
-    })));
-    return changed.filter(Boolean).length;
+    }
+    if (failure) throw failure;
+    return changed;
+  }
+
+  async function remindOne(id, tms) {
+    // A message from the customer may have been in the queue before us.
+    if (!isDue(id)) return false;
+    const chat = store.getConversation(id);
+    const shipment = await tms?.getShipment(chat.awb).catch((error) => {
+      if (error.status === 404) return null; // a parcel of a test key, which we cannot check
+      throw error;
+    });
+    if (shipment?.opted_out || wrote(chat.ndr, 'opt-out')) {
+      chat.status = 'stopped'; // the customer said STOP in another chat about this parcel
+      finish(chat, []);
+    } else if (shipment && shipment.status !== 'NDR') {
+      chat.status = 'resolved';
+      store.addEvent(id, 'not_needed', { status: shipment.status });
+      finish(chat, []);
+    } else if (chat.state.reminded) {
+      chat.status = 'staff';
+      store.addEvent(id, 'needs_staff', { reason: 'no_reply' });
+      finish(chat, []);
+    } else {
+      chat.state.reminded = true;
+      const text = reply(chat.language, 'reminder', { brand: chat.ndr.brand });
+      finish(chat, [[text, chat.state.question].filter(Boolean).join(' ')]);
+    }
+    return true;
   }
 
   function finish(chat, messages) {
@@ -260,7 +291,14 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       const language = detectLanguage(text);
       if (language && !(language === 'en' && isAddressLike(text))) chat.language = language;
       if (isStop(text)) return stop();
-      if (chat.status === 'staff') return [];
+      if (chat.status === 'staff') {
+        // A late reply comes back to the agent, unless a person took the case.
+        const last = store.events(chat.id).findLast((e) => ['needs_staff', 'take_over', 'staff'].includes(e.type));
+        if (last?.data.reason !== 'no_reply') return [];
+        chat.status = 'active';
+        store.saveConversation(chat); // now, so that a crash cannot leave the case with nobody
+        store.addEvent(chat.id, 'customer_back');
+      }
 
       let message;
       try {

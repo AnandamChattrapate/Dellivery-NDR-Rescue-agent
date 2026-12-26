@@ -267,7 +267,7 @@ We cannot fix issues 10 to 12 alone. None of them stops v0.
 | # | Ask | Until they answer |
 |---|---|---|
 | 10 | **Ritu:** Is 31% a share of all cash orders, or of failed deliveries? | Show the count of returns and the count of failed deliveries. Do not claim progress against 31%. |
-| 11 | **Ritu:** When should the desk return a parcel if the customer never replies? Is 30 minutes right for the reminder? | The agent never returns a parcel because of silence. The desk gets the case after one reminder. The reminder time is a setting. |
+| 11 | **Ritu:** When should the desk return a parcel if the customer never replies? Is a reminder 48 hours after the failure right? | The agent never returns a parcel because of silence. The desk gets the case after one reminder. The reminder time is a setting. |
 | 12 | **Karan:** After an address update with no slot, does the courier try again? | Save the address and promise no date. Put the case on a staff list named "Address fixed, no slot". |
 
 ## 14. After the agent: deployment, poller, and console

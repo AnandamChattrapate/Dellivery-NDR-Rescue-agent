@@ -31,17 +31,16 @@ const server = createServer({
   staffConsole: createConsole({ store, agent, usdToInr: settings.usdToInr }), consolePassword: env.CONSOLE_PASSWORD,
 }).listen(port, () => console.log(`Listening on port ${port}`));
 
-// The reminder uses no TMS call and no AI call.
-setInterval(() => agent.remind().catch((error) => console.error(`reminder failed: ${error.name}`)), 60_000).unref();
+// Runs the task every minute, and never twice at the same time.
+async function everyMinute(name, task) {
+  await task().catch((error) => console.error(`${name} failed: ${error.name} ${error.code ?? ''}`));
+  setTimeout(everyMinute, 60_000, name, task).unref();
+}
+everyMinute('reminder', () => agent.remind(env.TMS_API_KEY && createTms(env.TMS_API_KEY)));
 
 if (env.POLLER === '1') {
   if (!env.TMS_API_KEY) throw new Error('TMS_API_KEY is not set, and the poller needs it');
-  const poll = createPoller({ tms: createTms(env.TMS_API_KEY), store, agent });
-  const next = async () => {
-    await poll().catch((error) => console.error(`poll failed: ${error.name} ${error.code ?? ''}`));
-    setTimeout(next, 60_000).unref();
-  };
-  next();
+  everyMinute('poll', createPoller({ tms: createTms(env.TMS_API_KEY), store, agent }));
 }
 
 // Finish open requests first, so that a deployment does not cut a TMS write.

@@ -22,7 +22,8 @@
   nav { display: flex; gap: 4px; }
   nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 10px 14px; }
   nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--ink); }
-  #count { display: inline-block; min-width: 24px; margin-left: 6px; padding: 0 7px; border-radius: 12px; background: #c9281c; color: #fff; font-size: 13px; text-align: center; }
+  .count { display: inline-block; min-width: 24px; margin-left: 6px; padding: 0 7px; border-radius: 12px; background: #c9281c; color: #fff; font-size: 13px; text-align: center; }
+  .count.quiet { background: #5a6372; }
   #overview { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px; }
   #metrics { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 0; }
   #metrics div { display: flex; flex-direction: column-reverse; }
@@ -77,8 +78,9 @@
 <header>
   <h1>NDR console</h1>
   <nav aria-label="Lists">
-    <button type="button" id="queue" aria-pressed="true">Needs staff <span id="count">0</span></button>
-    <button type="button" id="all" aria-pressed="false">All cases</button>
+    <button type="button" data-list="waiting" aria-pressed="true">Needs staff <span id="count" class="count">0</span></button>
+    <button type="button" data-list="no_reply" aria-pressed="false">No reply <span id="count_quiet" class="count quiet">0</span></button>
+    <button type="button" data-list="" aria-pressed="false">All cases</button>
   </nav>
 </header>
 <section id="overview" aria-label="Metrics" hidden>
@@ -87,7 +89,7 @@
 </section>
 <div class="columns">
   <aside>
-    <p id="order" class="small">The longest wait is at the top.</p>
+    <p id="order" class="small"></p>
     <form id="filters" hidden>
       <select name="status" aria-label="Status">
         <option value="">All statuses</option><option value="active">Agent is working</option>
@@ -141,10 +143,15 @@
     abuse: 'The customer is angry', human: 'Wants to talk to a person', city_change: 'Moves to another city', booking_limit: 'Too many booking changes',
     address_fixed_no_slot: 'Address fixed, no delivery slot', no_reply: 'No reply after the reminder',
   };
+  const ORDER = {
+    waiting: 'The longest wait is at the top.',
+    no_reply: 'These customers did not answer the reminder. Call them, or wait: if one replies, the agent takes the case back.',
+  };
+  const NONE = { waiting: 'No case needs staff now.', no_reply: 'No silent customers now.', '': 'No cases match.' };
   const SAVED = { reattempt: 'new slot', address: 'new address', 'payment-mode': 'online payment', rto: 'return to seller', 'opt-out': 'opt-out' };
   let selected = location.hash.slice(1);
   let drawn = '';
-  let queue = true;
+  let list = 'waiting'; // or 'no_reply', or '' for all cases
 
   function make(tag, props = {}, ...children) {
     const element = Object.assign(document.createElement(tag), props);
@@ -167,6 +174,7 @@
 
   function showMetrics(m) {
     $('count').textContent = m.waiting;
+    $('count_quiet').textContent = m.noReply;
     const minutes = m.medianMinutes;
     const values = [
       ['Contacted', m.contacted], ['Replied', m.replied], ['Resolved', m.resolved],
@@ -180,17 +188,17 @@
   function showChats(chats) {
     const focused = document.activeElement?.dataset?.id;
     $('chats').replaceChildren(...chats.map((c) => {
-      const badge = c.waiting ? make('span', { className: 'badge waiting', textContent: queue ? `Waiting ${waited(c.waitingSince)}` : 'Needs staff' })
+      const badge = c.waiting ? make('span', { className: 'badge waiting', textContent: list ? `Waiting ${waited(c.waitingSince)}` : c.waiting === 'no_reply' ? 'No reply' : 'Needs staff' })
         : make('span', { className: `badge ${c.status}`, textContent: STATUS[c.status] });
       const button = make('button', { type: 'button' },
         make('div', { className: 'row' }, make('strong', { textContent: c.waiting ? WHY[c.waiting] ?? c.waiting : REASON[c.reason] ?? c.reason }), badge),
-        make('div', { className: 'row small' }, make('span', { textContent: `${c.brand}, ${c.awb}` }), clock(queue ? c.waitingSince : c.lastAt)));
+        make('div', { className: 'row small' }, make('span', { textContent: `${c.brand}, ${c.awb}` }), clock(list ? c.waitingSince : c.lastAt)));
       button.dataset.id = c.id;
       if (c.id === selected) button.setAttribute('aria-current', 'true');
       button.onclick = () => { selected = c.id; location.hash = c.id; $('text').value = ''; $('error').textContent = ''; refresh(); };
       return make('li', {}, button);
     }));
-    if (!chats.length) $('chats').append(make('li', { id: 'none', textContent: queue ? 'No case needs staff now.' : 'No cases match.' }));
+    if (!chats.length) $('chats').append(make('li', { id: 'none', textContent: NONE[list] }));
     if (focused) document.querySelector(`[data-id="${focused}"]`)?.focus();
   }
 
@@ -209,6 +217,8 @@
       take_over: () => `${data.by} took over`,
       hand_back: () => `${data.by} handed back to the agent`,
       close: () => `${data.by} marked this as done`,
+      customer_back: () => 'The customer replied, so the agent took the case back',
+      not_needed: () => `The agent stopped, because the TMS shows this parcel as ${data.status}`,
     }[type]?.() ?? type;
     return make('li', { className: `note${type === 'needs_staff' || type === 'error' ? ' alert' : ''}` }, `${text} · `, clock(at));
   }
@@ -217,7 +227,7 @@
   function showWhy(c) {
     const own = c.timeline.filter((e) => e.chat === c.id);
     const handover = own.findLastIndex((e) => e.type === 'needs_staff');
-    const open = handover > own.findLastIndex((e) => e.type === 'hand_back' || e.type === 'close');
+    const open = handover > own.findLastIndex((e) => ['hand_back', 'close', 'customer_back'].includes(e.type));
     $('why').hidden = !open;
     if (!open) return;
     const { reason } = own[handover].data;
@@ -231,7 +241,7 @@
     const taken = isStaff && c.timeline.findLast((e) => e.chat === c.id && ['take_over', 'needs_staff', 'hand_back'].includes(e.type))?.type === 'take_over';
     for (const id of ['details', 'timeline']) $(id).hidden = false;
     $('empty').hidden = true;
-    $('title').textContent = `${c.brand}, ${c.awb}: ${isStaff && !taken ? 'Needs staff' : STATUS[c.status]}`;
+    $('title').textContent = `${c.brand}, ${c.awb}: ${STATUS[c.status]}`;
     $('customer').textContent = [
       [c.customer.name, c.customer.phone].filter(Boolean).join(', '),
       [c.address.line1, c.address.city, c.address.pincode].filter(Boolean).join(', '),
@@ -241,6 +251,7 @@
     $('close').classList.toggle('primary', c.status === 'stopped');
     $('hand_back').hidden = $('reply').hidden = !taken;
     showWhy(c);
+    if (!$('why').hidden && !taken && c.status !== 'stopped') $('title').textContent = `${c.brand}, ${c.awb}: Needs staff`;
     $('help').textContent = taken ? 'You answer the customer now. The agent is silent until you hand back.'
       : c.status === 'stopped' ? 'There is no Take over here. The customer wrote STOP, so nobody can message them, not even staff. Read the message, then select Mark as done.'
         : 'Take over: the agent stops, and you answer the customer. Mark as done: you close the case.';
@@ -255,11 +266,11 @@
   async function refresh() {
     try {
       const id = selected;
-      const inQueue = queue;
-      const query = new URLSearchParams(inQueue ? { status: 'waiting' } : new FormData($('filters')));
-      const [list, chat] = await Promise.all([api(`chats?${query}`), id && api(`chats/${id}`)]);
-      showMetrics(list.metrics);
-      if (inQueue === queue) showChats(list.chats);
+      const shown = list;
+      const query = new URLSearchParams(shown ? { status: shown } : new FormData($('filters')));
+      const [found, chat] = await Promise.all([api(`chats?${query}`), id && api(`chats/${id}`)]);
+      showMetrics(found.metrics);
+      if (shown === list) showChats(found.chats);
       if (chat && id === selected) showChat(chat);
       if ($('error').dataset.from === 'refresh') $('error').textContent = '';
     } catch (error) {
@@ -288,17 +299,18 @@
     event.preventDefault();
     if (await act({ action: 'message', text: $('text').value })) $('text').value = '';
   };
-  function openList(isQueue) {
-    queue = isQueue;
-    $('queue').setAttribute('aria-pressed', isQueue);
-    $('all').setAttribute('aria-pressed', !isQueue);
-    $('order').hidden = !isQueue;
-    $('filters').hidden = $('overview').hidden = isQueue;
+  const tabs = document.querySelectorAll('nav button');
+  function openList(name) {
+    list = name;
+    tabs.forEach((tab) => tab.setAttribute('aria-pressed', tab.dataset.list === name));
+    $('order').hidden = !name;
+    $('order').textContent = ORDER[name] ?? '';
+    $('filters').hidden = $('overview').hidden = Boolean(name);
     $('chats').scrollTop = 0;
     refresh();
   }
-  $('queue').onclick = () => openList(true);
-  $('all').onclick = () => openList(false);
+  tabs.forEach((tab) => { tab.onclick = () => openList(tab.dataset.list); });
+  $('order').textContent = ORDER[list];
   $('filters').oninput = refresh;
   $('filters').onsubmit = (event) => event.preventDefault();
 

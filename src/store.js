@@ -20,9 +20,9 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS poller (id INTEGER PRIMARY KEY CHECK (id = 1), last_page INTEGER);
 `;
 
-// The reason why staff must look at a chat. Null after a person takes it over or closes it.
+// The reason why staff must look at a chat. Null after a person takes it over or closes it, or after a late reply.
 const OPEN_NEEDS = `FROM events e WHERE e.conversation_id = c.id AND e.type = 'needs_staff'
-  AND e.seq > COALESCE((SELECT MAX(seq) FROM events WHERE conversation_id = c.id AND type IN ('take_over', 'close')), 0)`;
+  AND e.seq > COALESCE((SELECT MAX(seq) FROM events WHERE conversation_id = c.id AND type IN ('take_over', 'close', 'customer_back')), 0)`;
 const WAITING = `(SELECT json_extract(e.data, '$.reason') ${OPEN_NEEDS} ORDER BY e.seq DESC LIMIT 1)`;
 const SAVED = "SELECT ndr_id FROM writes WHERE status = 'done' AND action";
 
@@ -45,10 +45,10 @@ export function createStore(path = ':memory:', now = Date.now) {
         json_extract(c.ndr, '$.reason_code') AS reason, ${WAITING} AS waiting, (SELECT MIN(e.at) ${OPEN_NEEDS}) AS waitingSince,
         COALESCE((SELECT MAX(at) FROM events WHERE conversation_id = c.id), c.created_at) AS lastAt
       FROM conversations c)
-      WHERE (:status = '' OR status = :status OR (:status = 'waiting' AND waiting IS NOT NULL))
+      WHERE (:status = '' OR status = :status OR (:status = 'waiting' AND waiting <> 'no_reply') OR (:status = 'no_reply' AND waiting = 'no_reply'))
         AND (:reason = '' OR reason = :reason) AND (:language = '' OR language = :language)
         AND (:search = '' OR instr(lower(awb || ' ' || brand), lower(:search)) > 0)
-      ORDER BY CASE WHEN :status = 'waiting' THEN waitingSince END, lastAt DESC LIMIT 200`),
+      ORDER BY CASE WHEN :status IN ('waiting', 'no_reply') THEN waitingSince END, lastAt DESC LIMIT 200`),
     parcelEvents: db.prepare(`SELECT e.conversation_id AS chat, e.at, e.type, e.data FROM events e
       JOIN conversations c ON c.id = e.conversation_id WHERE c.ndr_id = ? ORDER BY e.seq`),
     metrics: db.prepare(`SELECT
@@ -58,7 +58,8 @@ export function createStore(path = ':memory:', now = Date.now) {
       (SELECT COUNT(DISTINCT ndr_id) FROM conversations WHERE status = 'stopped') AS stopped,
       (SELECT COUNT(DISTINCT ndr_id) FROM (${SAVED} IN ('reattempt', 'address', 'payment-mode') EXCEPT ${SAVED} = 'rto')) AS rescued,
       (SELECT COUNT(DISTINCT ndr_id) FROM (${SAVED} = 'rto')) AS returned,
-      (SELECT COUNT(*) FROM conversations c WHERE ${WAITING} IS NOT NULL) AS waiting,
+      (SELECT COUNT(*) FROM conversations c WHERE ${WAITING} <> 'no_reply') AS waiting,
+      (SELECT COUNT(*) FROM conversations c WHERE ${WAITING} = 'no_reply') AS noReply,
       (SELECT COALESCE(SUM(json_extract(data, '$.costUsd')), 0) FROM events WHERE type = 'ai') AS costUsd`),
     resolvedMs: db.prepare(`SELECT MAX(e.at) - MIN(c.created_at) AS ms FROM conversations c
       JOIN events e ON e.conversation_id = c.id AND e.type IN ('write', 'close') WHERE c.status = 'resolved' GROUP BY c.ndr_id`),
