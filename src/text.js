@@ -65,6 +65,7 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   யாரு வந்தா வந்தால் போதும் கொண்டு மூலம் அனுப்பலாமா வரலாமா கூகுள் பே தேவையில்லை தேவை எனக்கு உங்களுக்கு
   possible buy bought dun dunga doon karun mangaya manga silent
   wait works working company data safe secure privacy private details personal info information match cricket score won weather joke movie news recommend suggest time instead didnt cant wont wasnt isnt isn wasn didn couldn wouldn there any none
+  tonight wensday wednsday evning mrning kl prso subh sbh sampark marunaal सुबहा परसो संपर्क सम्पर्क தொடர்பு கொள்ள கொள்ளாதீர்கள்
   tmrw tmr tommorow tomorow tommorrow morn eve evng mrng aftn pls plz u r ur thnx thx ty hv nd wanna gonna got get give given take took put keep
   could would may might must let lets make about into onto over under up down out same very much many more most few little
   kr krdo krna krenge karwa karwana bhejdo bhejde aajao aajana dedijiye dijiyega krke rakho rakhna raho rahega rahenge jayega jaaye sakta sakte sakti
@@ -120,21 +121,21 @@ export function mask(text) {
 }
 
 const DAY_WORDS = [
-  ['day_after_tomorrow', /day after tomorrow|\bparson?\b|परसों|மறுநாள்/],
-  ['tomorrow', /\b(tomorrow|tommorow|tomorow|tmrw|kal)\b|कल|நாளை/],
-  ['today', /\b(today|aaj)\b|आज|இன்று|இன்னைக்கு/],
+  ['day_after_tomorrow', /day after tomorrow|\b(parson?|prso|marunaal)\b|परसों?|மறுநாள்/],
+  ['tomorrow', /\b(tomorrow|tommorow|tomorow|tmrw|tmr|kal|kl|naalai|naalaikku)\b|कल|நாளை/],
+  ['today', /\b(today|tonight|aaj)\b|आज|இன்று|இன்னைக்கு/],
   ['monday', /\b(monday|somvar)\b|सोमवार|திங்கள்/],
   ['tuesday', /\b(tuesday|mangalvar)\b|मंगलवार|செவ்வாய்/],
-  ['wednesday', /\b(wednesday|budhvar)\b|बुधवार|புதன்/],
+  ['wednesday', /\b(wednesday|wensday|wednsday|budhvar)\b|बुधवार|புதன்/],
   ['thursday', /\b(thursday|guruvar)\b|गुरुवार|வியாழன்/],
   ['friday', /\b(friday|shukravar)\b|शुक्रवार|வெள்ளி/],
   ['saturday', /\b(saturday|shanivar)\b|शनिवार|சனி/],
   ['sunday', /\b(sunday|ravivar|itwar)\b|रविवार|ஞாயிறு/],
 ];
 const SLOT_WORDS = [
-  ['morning', /\b(morning|subah)\b|सुबह|காலை/],
-  ['afternoon', /\b(afternoon|dopahar)\b|दोपहर|மதியம்/],
-  ['evening', /\b(evening|shaam|sham)\b|शाम|மாலை|சாயங்காலம்|சாயந்திரம்/],
+  ['morning', /\b(morning|mrng|mrning|subah|subh|sbh|kaalai)\b|सुबहा?|காலை/],
+  ['afternoon', /\b(afternoon|dopahar|madhiyam)\b|दोपहर|மதியம்/],
+  ['evening', /\b(evening|evning|evng|tonight|shaam|sham|maalai)\b|शाम|மாலை|சாயங்காலம்|சாயந்திரம்/],
 ];
 
 // Reads simple day and slot words, for messages that the LLM must not see.
@@ -144,7 +145,7 @@ export function readWhen(text) {
   return { day: find(DAY_WORDS), slot: find(SLOT_WORDS) };
 }
 
-const WHEN_FILLER = words(`please pls plz yes ok okay haan ji hai sir in the at on for it is me to come deliver send ko mein bhej bhejo bhejna do dena aana aao aa jao
+const WHEN_FILLER = words(`please pls plz yes ok okay haan ji hai sir in the at on for it is me to come deliver send ko mein bhej bhejo bhejna do dena aana aao aa jao vaanga anuppunga
   कृपया हाँ हां जी है को में भेज भेजो भेजिए दो दीजिए आना आओ ஆம் சரி க்கு வாருங்கள் வாங்க வரவும் அனுப்புங்கள் அனுப்பவும்`);
 
 // Returns null when the message says anything more than a day or a time. Then the AI must read it.
@@ -154,11 +155,11 @@ export function readSimpleWhen(text) {
   let rest = tokens(text).join(' ');
   for (const [name, re] of [...DAY_WORDS, ...SLOT_WORDS]) if (name === when.day || name === when.slot) rest = rest.replace(re, ' ');
   // "நாளை மறுநாள்" is one day: the pattern above removes only its second word.
-  if (when.day === 'day_after_tomorrow') rest = rest.replace('நாளை', ' ');
+  if (when.day === 'day_after_tomorrow') rest = rest.replace(/நாளை|\bnaalai\b/, ' ');
   return tokens(rest).every((t) => WHEN_FILLER.has(t)) ? when : null;
 }
 
-const YES = words(`yes yep yeah ya y ok okay okey correct right sure confirm confirmed fine perfect great ahead absolutely haan han haa ha haanji hanji
+const YES = words(`yes ys yep yeah ya y ok okay okey correct right sure confirm confirmed fine perfect great ahead absolutely haan han haa ha hn haanji hanji aama aamaam sari
   sahi theek thik bilkul हाँ हां हा सही ठीक बिल्कुल ओके ஆம் ஆமாம் ஆமா சரி சரிதான் ஓகே 👍`);
 const YES_FILLER = words(`it is that thats s please go all looks sounds good done ji hai kar do kardo sir जी है கண்டிப்பாக`);
 const NO = words('no nope nah nahi nahin nai galat wrong नहीं नही गलत இல்லை இல்ல தவறு');
@@ -180,6 +181,10 @@ const STOP_PHRASE = [
   /\b(messages?|msgs?|sms|bhejna)\b.{0,12}\bband kar/,
   /\b(messages?|msgs?|sms)\b.{0,8}\bmat (kar|bhej|kij)/,
   /(मैसेज|मेसेज|संदेश).{0,12}(मत|बंद)/,
+  /\b(do not|dont|don't|don t|never)\s+(ever\s+)?(contact|message|text)\s+me\b/,
+  /\b(contact|sampark)\b.{0,8}\bmat\b/,
+  /(संपर्क|सम्पर्क|कॉन्टैक्ट).{0,8}(मत|न कर|बंद)/,
+  /தொடர்பு.{0,12}(வேண்டாம்|கொள்ளாதீர்கள்|கொள்ளாதே)/,
   /(மெசேஜ்|செய்தி|மெசேஜ).{0,20}(வேண்டாம்|அனுப்பாதீர்கள்|அனுப்பாதே|நிறுத்து)/,
 ];
 
@@ -209,7 +214,8 @@ function trimEdges(segment) {
   let s = segment.trim();
   for (;;) {
     const first = /^[^\p{L}\p{M}\p{N}]*([\p{L}\p{M}\p{N}]+)[\s:'-]+/u.exec(s);
-    if (!first || !EDGE.has(key(first[1]))) break;
+    // "House 14" is the house number, but "house is at ..." is not a part of the address.
+    if (!first || !EDGE.has(key(first[1])) || /^(ghar|घर|வீடு)\s+\d/iu.test(s)) break;
     s = s.slice(first[0].length);
   }
   for (;;) {

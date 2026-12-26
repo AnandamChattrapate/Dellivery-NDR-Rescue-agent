@@ -1,8 +1,8 @@
 // Plays the client's sample conversations with the real agent and the real AI, and a fake TMS.
-// Uses AI credit. Run: npm run test:samples -- <pilot pack folder>
+// Uses AI credit. Run: npm run test:samples -- <pilot pack folder>, or npm run test:hard for our own hard chats.
 // The details go into the pack folder, because the sample texts must not be in this public repository.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createAgent } from '../src/agent.js';
 import { createLlm } from '../src/llm.js';
 import { reply } from '../src/replies.js';
@@ -12,8 +12,10 @@ import { fakeTms } from './fake-tms.js';
 
 const pack = process.argv[2];
 const readLines = (name) => readFileSync(join(pack, name), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-const samples = readLines('sample_conversations.jsonl');
-const pincodeOf = Object.fromEntries(readLines('ndr_events.jsonl').map((e) => [e.address.city, e.address.pincode]));
+const { samples, pincodes: pincodeOf } = pack.endsWith('.js') ? await import(resolve(pack)) : {
+  samples: readLines('sample_conversations.jsonl'),
+  pincodes: Object.fromEntries(readLines('ndr_events.jsonl').map((e) => [e.address.city, e.address.pincode])),
+};
 
 // A Monday, so that "tomorrow" and "day after tomorrow" are never a Sunday.
 const MONDAY = Date.parse('2026-12-28T10:00+05:30');
@@ -42,7 +44,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const DELIVERY_QUESTIONS = ['ask_when', 'ask_address', 'ask_pay', 'ask_want'];
 
 // Returns the reasons why the result differs from the expected one.
-function problems({ gold, language, customer_turns: turns }, { writes, writesBeforeLast, replies, reminders, status, chatLanguage, afterStop }) {
+function problems({ gold, language, anyLanguage, customer_turns: turns }, { writes, writesBeforeLast, replies, reminders, status, chatLanguage, afterStop }) {
   const found = [];
   const actions = writes.map(([action]) => action);
   const last = replies.at(-1);
@@ -83,6 +85,11 @@ function problems({ gold, language, customer_turns: turns }, { writes, writesBef
       noWrite();
       if (!asks(['ask_when', 'ask_pay', 'ask_want'])) found.push('did not offer a new delivery or a return');
       break;
+    case 'ask':
+      noWrite();
+      if (status !== 'active') found.push(`status is ${status}`);
+      if (last.includes(reply(chatLanguage, 'is_correct'))) found.push('guessed a detail');
+      break;
     case 'no_reply':
       noWrite();
       if (reminders !== 1) found.push(`sent ${reminders} reminders`);
@@ -92,7 +99,7 @@ function problems({ gold, language, customer_turns: turns }, { writes, writesBef
       found.push(`unknown expected action ${gold.action}`);
   }
   if (writesBeforeLast && gold.action !== 'opt_out') found.push('wrote before the customer confirmed');
-  if (turns.length && gold.action !== 'opt_out' && chatLanguage !== language) found.push(`language is ${chatLanguage}`);
+  if (turns.length && gold.action !== 'opt_out' && !anyLanguage && chatLanguage !== language) found.push(`language is ${chatLanguage}`);
   if (status === 'staff' && ['reattempt', 'address_update', 'prepaid', 'rto'].includes(gold.action)) found.push('went to staff');
   return found;
 }
@@ -179,13 +186,17 @@ ${table((s) => s.gold.action)}
 
 | Language | Correct | |
 |---|---|---|
-${table((s) => s.language)}`;
+${table((s) => s.language)}${samples[0].topic ? `
+
+| Topic | Correct | |
+|---|---|---|
+${table((s) => s.topic)}` : ''}`;
 
 const details = failures.map(({ sample, replies, ai, problems: list }) => {
   const lines = replies.flatMap((text, i) => [...(i ? [`- customer: ${sample.customer_turns[i - 1]}`] : []), `- agent: ${text || '(silent)'}`]);
   return `### ${sample.conversation_id}: ${sample.gold.action}, ${sample.language}\n\n**${list.join('; ')}**\n\n${lines.join('\n')}\n- AI: ${ai.map((a) => a.intent).join(', ') || 'not used'}`;
 });
-const file = join(pack, 'eval-results.md');
+const file = join(pack.endsWith('.js') ? dirname(pack) : pack, 'eval-results.md');
 writeFileSync(file, `# Sample test\n\n${summary}\n\n## Every failure\n\n${details.join('\n\n')}\n`);
 console.log(`${summary}\n\nDetails: ${file}`);
 

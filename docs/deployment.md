@@ -89,7 +89,7 @@ Railway sets `PORT`. The `Dockerfile` sets `DB_PATH`. `TMS_API_KEY` is optional 
 ## Checks after deployment
 
 1. `https://<address>/health` returns `{"status":"ok"}`.
-2. `npm run test:sandbox -- https://<address>` passes all 24 chats. It takes about 5 minutes, because of the TMS request limit.
+2. `npm run test:sandbox -- https://<address>` passes all 30 chats. It takes about 5 minutes, because of the TMS request limit.
 3. Restart the service in Railway. Start a chat for a parcel that sent STOP before the restart. The agent must send no message.
 
 ## Good to know

@@ -9,6 +9,7 @@
     "chats": "node --no-warnings tools/chats.js",
     "test": "node --test test/*.test.js",
     "test:samples": "node --no-warnings --env-file=.env test/samples.js",
+    "test:hard": "node --no-warnings --env-file=.env test/samples.js test/hard-chats.js",
     "test:sandbox": "node --env-file=.env test/sandbox.js"
   }
 }

@@ -14,6 +14,7 @@ const FIRST_QUESTION = {
 };
 const ADDRESS_QUESTIONS = ['address', 'pincode', 'landmark'];
 const MAX_REPEATS = 2;
+const NEGATIVE = /\b(no|not|nahi|nahin)\b|नहीं|இல்லை/iu;
 // Staff get these cases, but the customer is not waiting for a person.
 const QUIET_REASONS = ['message_after_stop', 'opt_out_failed', 'address_fixed_no_slot', 'no_reply'];
 
@@ -210,8 +211,10 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       const answer = plainAnswer(text);
       if (answer) return { intent: answer };
 
+      if (state.asking === 'landmark' && isCommonOnly(text) && /landmark|लैंडमार्क|லேண்ட்மார்க்/iu.test(text) && NEGATIVE.test(text)) return { intent: 'deny' };
+
       const aboutAddress = ADDRESS_QUESTIONS.includes(state.asking);
-      if (state.asking === 'landmark' && isCommonOnly(text) && hasPlaceWord(text) && !/\b(no|not|nahi|nahin)\b|नहीं|இல்லை/iu.test(text)) {
+      if (state.asking === 'landmark' && isCommonOnly(text) && hasPlaceWord(text) && !NEGATIVE.test(text)) {
         return { intent: 'address', address: { landmark: parseAddress(text).landmark ?? text.trim() } };
       }
       if ((aboutAddress || isAddressLike(text)) && !isCommonOnly(text)) return readAddress(text, aboutAddress);

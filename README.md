@@ -23,6 +23,15 @@ npm test
 
 `npm run test:sandbox -- http://localhost:3000` plays 30 customers against a running service with the real AI and the TMS sandbox. It uses AI credit and takes several minutes. Set `EVAL_HOOKS=1` first.
 
+`npm run test:samples -- <pilot pack folder>` plays the client's 300 sample chats with the real AI and a fake TMS. `npm run test:hard` plays 160 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, and anger against STOP. If a message is unclear, the agent must ask and never guess. Run one AI test at a time, because the AI key allows 60 requests a minute.
+
+| Test, 26 Dec 2026 | First run | After fixes |
+|---|---|---|
+| 300 sample chats | 244 (81%) | 300 |
+| 160 hard chats | 142 (89%) | 160 |
+
+We fixed the agent with these chats, so expect a result near the first run of the hard chats for new messages.
+
 ## Deploy
 
 See the [deployment guide](docs/deployment.md).

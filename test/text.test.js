@@ -98,3 +98,24 @@ test('the language comes from the script and everyday words', () => {
   assert.equal(detectLanguage('நாளை'), 'ta');
   assert.equal(detectLanguage('ok'), null);
 });
+
+test('STOP includes a request for no contact, in each language', () => {
+  for (const text of ['Do not contact me again', "please don't message me", 'mujhse contact mat karo', 'मुझसे संपर्क मत करो', 'என்னை தொடர்பு கொள்ள வேண்டாம்']) {
+    assert.equal(isStop(text), true, text);
+  }
+  for (const text of ['You did not contact me', 'I did not get your message', 'contact my brother', 'என்னை தொடர்பு கொள்ளுங்கள்', 'मुझसे संपर्क करो']) {
+    assert.equal(isStop(text), false, text);
+  }
+});
+
+test('reads a day and time with typing mistakes and Tamil in English letters', () => {
+  const cases = {
+    'tonight': ['today', 'evening'], 'wensday evning': ['wednesday', 'evening'], 'kl subh bhej do': ['tomorrow', 'morning'], 'prso sham ko': ['day_after_tomorrow', 'evening'],
+    'परसो शाम को': ['day_after_tomorrow', 'evening'], 'कल सुबहा भेज दो': ['tomorrow', 'morning'], 'naalai marunaal maalai vaanga': ['day_after_tomorrow', 'evening'],
+  };
+  for (const [text, [day, slot]] of Object.entries(cases)) assert.deepEqual(readSimpleWhen(text), { day, slot }, text);
+});
+
+test('keeps the word for house before a house number', () => {
+  assert.equal(parseAddress('வீடு 14, ரோஜா நகர்').line1, 'வீடு 14, ரோஜா நகர்');
+});
