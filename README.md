@@ -53,8 +53,9 @@ Nothing sends the link to the customer yet. Staff can open it from the console.
 
 Open `/console` and sign in with your name and the shared password from `CONSOLE_PASSWORD`. Without that variable, the console returns 404.
 
-- **Metrics:** contacted, replied, resolved, rescued, returned, opted out, needs staff, median time to resolve, and AI cost per rescue in rupees (`USD_TO_INR`, 90 by default).
-- **List:** chats that need staff come first. Filter by status, reason or language, or search by AWB or brand. The list shows 200 chats at most.
+- **Needs staff:** the first page. It shows only the cases that wait for a person, with the longest wait at the top. Each case shows why the agent gave it to staff, and the last customer message before that.
+- **All cases:** every case, the metrics, and the filters. The metrics are contacted, replied, resolved, rescued, returned, opted out, median time to resolve, and AI cost per rescue in rupees (`USD_TO_INR`, 90 by default).
+  Filter by status, reason or language, or search by AWB or brand. Each list shows 200 cases at most.
 - **Chat:** every event of the parcel, also from its other chats.
 - **Take over:** the agent goes silent, and staff write to the customer. Then hand back to the agent, or mark the case as done. After STOP, nobody can write.
 

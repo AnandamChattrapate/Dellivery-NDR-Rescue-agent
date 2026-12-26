@@ -114,6 +114,23 @@ test('the list filters chats, and a takeover removes the chat from the waiting l
   assert.deepEqual((await c.list('?status=waiting')).chats, []);
 });
 
+test('the staff queue starts with the longest wait, and new activity does not move a case', async (t) => {
+  const { store, clock, list } = await serve(t);
+  const add = (awb) => store.addConversation({ ndr: { ndr_id: awb, awb, brand: 'Acme', reason_code: 'ADDRESS_ISSUE' }, status: 'active', language: 'en', state: {} });
+  const at = (minute, id, type, data) => { clock.now = START + minute * 60_000; store.addEvent(id, type, data); };
+  const [first, second, third] = ['OLD1', 'OLD2', 'OLD3'].map(add);
+  at(1, third, 'needs_staff', { reason: 'human' });
+  at(2, first, 'needs_staff', { reason: 'human' });
+  at(3, second, 'needs_staff', { reason: 'abuse' });
+  at(4, first, 'customer', { text: 'hello?' });
+  at(5, first, 'needs_staff', { reason: 'unclear' });
+  at(6, third, 'take_over', { by: 'Fatima' });
+  at(7, third, 'needs_staff', { reason: 'human' });
+  const { chats } = await list('?status=waiting');
+  assert.deepEqual(chats.map((c) => [c.awb, c.waiting, (c.waitingSince - START) / 60_000]), [['OLD1', 'unclear', 2], ['OLD2', 'abuse', 3], ['OLD3', 'human', 7]]);
+  assert.deepEqual((await list()).chats.map((c) => c.awb).slice(0, 3), ['OLD3', 'OLD1', 'OLD2']);
+});
+
 test('the customer sees when the team takes the case, but no notice after STOP', async (t) => {
   const notices = (c) => c.agent.history(c.id).messages.filter((m) => m.from === 'notice').map((m) => m.text);
   const c = await serve(t);

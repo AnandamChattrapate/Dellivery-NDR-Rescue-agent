@@ -21,9 +21,9 @@ const SCHEMA = `
 `;
 
 // The reason why staff must look at a chat. Null after a person takes it over or closes it.
-const WAITING = `(SELECT json_extract(e.data, '$.reason') FROM events e WHERE e.conversation_id = c.id AND e.type = 'needs_staff'
-  AND e.seq > COALESCE((SELECT MAX(seq) FROM events WHERE conversation_id = c.id AND type IN ('take_over', 'close')), 0)
-  ORDER BY e.seq DESC LIMIT 1)`;
+const OPEN_NEEDS = `FROM events e WHERE e.conversation_id = c.id AND e.type = 'needs_staff'
+  AND e.seq > COALESCE((SELECT MAX(seq) FROM events WHERE conversation_id = c.id AND type IN ('take_over', 'close')), 0)`;
+const WAITING = `(SELECT json_extract(e.data, '$.reason') ${OPEN_NEEDS} ORDER BY e.seq DESC LIMIT 1)`;
 const SAVED = "SELECT ndr_id FROM writes WHERE status = 'done' AND action";
 
 export function createStore(path = ':memory:', now = Date.now) {
@@ -42,13 +42,13 @@ export function createStore(path = ':memory:', now = Date.now) {
     finishWrite: db.prepare('UPDATE writes SET status = ? WHERE key = ?'),
     listChats: db.prepare(`SELECT * FROM (
       SELECT c.id, c.awb, c.status, c.language, c.created_at AS createdAt, json_extract(c.ndr, '$.brand') AS brand,
-        json_extract(c.ndr, '$.reason_code') AS reason, ${WAITING} AS waiting,
+        json_extract(c.ndr, '$.reason_code') AS reason, ${WAITING} AS waiting, (SELECT MIN(e.at) ${OPEN_NEEDS}) AS waitingSince,
         COALESCE((SELECT MAX(at) FROM events WHERE conversation_id = c.id), c.created_at) AS lastAt
       FROM conversations c)
       WHERE (:status = '' OR status = :status OR (:status = 'waiting' AND waiting IS NOT NULL))
         AND (:reason = '' OR reason = :reason) AND (:language = '' OR language = :language)
         AND (:search = '' OR instr(lower(awb || ' ' || brand), lower(:search)) > 0)
-      ORDER BY waiting IS NULL, lastAt DESC LIMIT 200`),
+      ORDER BY CASE WHEN :status = 'waiting' THEN waitingSince END, lastAt DESC LIMIT 200`),
     parcelEvents: db.prepare(`SELECT e.conversation_id AS chat, e.at, e.type, e.data FROM events e
       JOIN conversations c ON c.id = e.conversation_id WHERE c.ndr_id = ? ORDER BY e.seq`),
     metrics: db.prepare(`SELECT
