@@ -104,10 +104,13 @@ export function createTmsClient({
     });
   }
 
+  const getNdrPage = (page, status = 'open') => request('GET', `/v1/ndr?status=${status}&page=${page}&per_page=50`);
+
   return {
+    getNdrPage,
     async *listNdrs({ status = 'open' } = {}) {
       for (let page = 1; page; ) {
-        const result = await request('GET', `/v1/ndr?status=${status}&page=${page}&per_page=50`);
+        const result = await getNdrPage(page, status);
         yield* result.data;
         page = result.next_page;
       }

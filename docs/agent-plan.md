@@ -251,10 +251,10 @@ All questions were answered on 26 Dec 2026. The full list is in `decisions.md`.
 | 2 | The TMS accepts a slot that has passed | Our code checks the slot when the customer picks it, and again just before the write | Section 5, steps 1 and 7 | Done |
 | 3 | The TMS has no booking limit | Staff take over at the fourth change to a booking | Section 5, step 7 | Done |
 | 4 | The TMS accepts changes after a return | Our code blocks them and hands over | Section 6, step 7 | Done |
-| 5 | New cases are on the last page of the list | The poller reads the end of the list first | Section 14, step 11 | Planned |
-| 6 | Nothing starts a chat automatically | Build the poller | Section 14, step 11 | Planned |
+| 5 | New cases are on the last page of the list | The poller reads the end of the list | Section 14, step 11 | Done |
+| 6 | Nothing starts a chat automatically | Build the poller | Section 14, step 11 | Done |
 | 7 | Part of an address can reach the AI | Do not send address messages to the AI, and hide uncommon words in all others | Section 4, step 1 | Done. One gap remains, see section 4. |
-| 8 | No agent, console, or deployment | Build v0, deploy it early, then build the console | Steps 1 to 5, 10, and 13 | v0 agent done. Deployment and console planned. |
+| 8 | No agent, console, or deployment | Build v0, deploy it early, then build the console | Steps 1 to 5, 10, and 13 | Done |
 | 9 | The drafts have no unit tests | Write the tests before any new code | Step 1 | Done |
 | 10 | We do not know what the 31% return rate measures | Ask Ritu | Below | **Waiting for the client** |
 | 11 | We do not know when to return a parcel after silence | Ask Ritu | Below | **Waiting for the client** |
@@ -275,25 +275,25 @@ We cannot fix issues 10 to 12 alone. None of them stops v0.
 | Step | Build | Proof |
 |---|---|---|
 | 10 | **Deployment, right after v0.** A host that keeps the SQLite file after a restart. Secrets stay out of the repository. | The public address passes the same checks as step 5. A chat is still in the database after a restart. |
-| 11 | **Poller and first message (v2)** | Unit tests with a fake TMS: a new case on the last page gets one message, a second read sends nothing, and a case with an opt-out gets nothing. On the sandbox: create a parcel and measure the time to its first message. |
+| 11 | **Poller and first message (v2)** | Unit tests with a fake TMS: a new case on the last page gets one message, a second read sends nothing, and a case with an opt-out gets nothing. On the sandbox: create a parcel and measure the time to its first message. **Done.** |
 | 12 | **Reminder (v2)** | Unit tests with a fake clock: one reminder, then the desk. No reminder after a booking, STOP, or a staff takeover. **Done.** The service saves the reminder in the chat. The customer sees it on the chat page. |
 | 12a | **Customer chat page.** A page for each chat, opened with a random link. | Unit tests: the page shows no internal data, unknown links get 404, and STOP works after a restart. A booking and a reminder on the page in a real browser. **Done.** Nothing sends the link yet. |
-| 13 | **Staff console (v3).** Staff sign-in, live list with filters, chat view, timeline, takeover, and metrics. | After a takeover the agent sends nothing, except for STOP. Without a sign-in, no customer data is shown. |
+| 13 | **Staff console (v3).** Staff sign-in, live list with filters, chat view, timeline, takeover, and metrics. | After a takeover the agent sends nothing, except for STOP. Without a sign-in, no customer data is shown. **Done.** |
 | 14 | **Full test** | All 300 sample conversations. Report accuracy by language and outcome, every failure, and the AI cost per case. |
 
 Deployment and every push need your yes first.
 
 ### How the poller works
 
-1. On the first start, it reads the whole list once and remembers the cases and the last page. It sends no messages to these old cases.
+1. On the first start, it reads the whole list once and remembers the cases and the last page. It messages only the cases that failed in the last 30 minutes.
 2. Every minute, it reads from the remembered last page to the end.
 3. If a page has only new cases, or is empty, it also reads the page before it. Cases leave the list, so a new case can move to an earlier page.
-4. It saves each case before it sends the first message. So a restart does not send the message twice.
+4. Before it starts a chat, it checks that the parcel has none. So a restart does not send the message twice.
 5. Once an hour, it reads the whole list again, to find any case that it missed.
 
 Example: a delivery fails at 2:00 pm. The poller finds it at about 2:01 pm and starts the chat. The client's limit is 2:30 pm.
 
-Chat writes go before poller reads, because both share the limit of 30 requests a minute.
+A full read waits 4 seconds between pages, so half of the limit of 30 requests a minute stays free for chats.
 
 ### Metrics on the console
 

@@ -16,6 +16,9 @@
   .message { max-width: 82%; padding: 8px 12px; border-radius: 10px; background: #fff; align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
   .message.customer { background: #d9fdd3; align-self: flex-end; }
   .message time { display: block; font-size: 12px; color: #54656f; text-align: right; }
+  .message.staff { background: #dbe8fb; }
+  .message strong { display: block; font-size: 13px; color: #1e4079; }
+  .message.notice { align-self: center; background: #fff6d6; font-size: 14px; text-align: center; }
   #note { margin: 0; padding: 0 16px 8px; min-height: 28px; font-size: 14px; color: #3b4a54; }
   form { display: flex; gap: 8px; padding: 8px; background: #f0f2f5; }
   textarea { flex: 1; min-width: 0; font: inherit; padding: 10px 14px; border: 1px solid #8696a0; border-radius: 20px; resize: none; }
@@ -39,10 +42,11 @@
   let sending = false;
   const sentCount = () => shown.filter((m) => m.from === 'customer').length;
 
-  function show(from, text, at) {
+  function show({ from, by, text, at }) {
     const bubble = document.createElement('div');
     bubble.className = `message ${from}`;
-    bubble.textContent = text;
+    if (from === 'staff') bubble.append(Object.assign(document.createElement('strong'), { textContent: `${by} (delivery team)` }));
+    bubble.append(text);
     const time = document.createElement('time');
     time.textContent = new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     bubble.append(time);
@@ -61,7 +65,7 @@
     if (!res.ok) throw new Error(`status ${res.status}`);
     const chat = await res.json();
     brand.textContent = document.title = chat.brand;
-    for (const m of chat.messages.slice(shown.length)) show(m.from, m.text, m.at);
+    for (const m of chat.messages.slice(shown.length)) show(m);
     shown = chat.messages;
   }
 
@@ -71,13 +75,14 @@
     if (!text || sending) return;
     sending = send.disabled = true;
     const before = sentCount();
-    const draft = show('customer', text, Date.now());
+    const draft = show({ from: 'customer', text, at: Date.now() });
     input.value = '';
     note.textContent = 'Typing…';
     let failed = false;
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       failed = !res.ok;
+      await res.text(); // a slow answer starts before the agent has finished
     } catch { failed = true; }
     draft.remove();
     try { await refresh(); } catch { failed = true; }

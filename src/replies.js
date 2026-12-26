@@ -169,6 +169,24 @@ const TEXTS = {
     'आपका अनुरोध मिल गया है, लेकिन सिस्टम में पुष्टि नहीं हो पाई। हमारी टीम इसे पूरा करेगी।',
     'உங்கள் கோரிக்கை கிடைத்தது, ஆனால் எங்கள் கணினியில் உறுதி செய்ய முடியவில்லை. எங்கள் குழு இதை முடிக்கும்.',
   ],
+  connecting: [
+    'Connecting you to our delivery team.',
+    'Aapko hamari delivery team se jod rahe hain.',
+    'आपको हमारी डिलीवरी टीम से जोड़ रहे हैं।',
+    'உங்களை எங்கள் டெலிவரி குழுவுடன் இணைக்கிறோம்.',
+  ],
+  joined: [
+    '{name} from the delivery team joined the chat.',
+    'Delivery team se {name} chat mein aa gaye hain.',
+    'डिलीवरी टीम से {name} चैट में आ गए हैं।',
+    'டெலிவரி குழுவிலிருந்து {name} சாட்டில் இணைந்துள்ளார்.',
+  ],
+  assistant_back: [
+    'The automatic assistant is answering again.',
+    'Ab automatic assistant jawab de raha hai.',
+    'अब ऑटोमैटिक असिस्टेंट जवाब दे रहा है।',
+    'இப்போது தானியங்கி உதவியாளர் மீண்டும் பதிலளிக்கிறார்.',
+  ],
   stopped: [
     'Okay, we will not message you again. This does not cancel your order.',
     'Theek hai, hum aapko dobara message nahi karenge. Isse aapka order cancel nahi hota.',

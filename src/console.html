@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NDR console</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; font: 15px/1.45 system-ui, sans-serif; color: #1b2430; background: #f3f5f7; }
+  header { background: #fff; border-bottom: 1px solid #d5dbe1; padding: 12px 20px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 0; }
+  #metrics { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; }
+  #metrics div { display: flex; flex-direction: column-reverse; }
+  #metrics dt { font-size: 12px; color: #526070; }
+  #metrics dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .hint { font-size: 12px; color: #526070; margin: 6px 0 0; }
+  .columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 400px) 1fr; }
+  aside { background: #fff; border-right: 1px solid #d5dbe1; display: flex; flex-direction: column; min-height: 0; }
+  #filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-bottom: 1px solid #d5dbe1; }
+  select, input, textarea, button { font: inherit; padding: 7px 10px; border: 1px solid #8593a1; border-radius: 6px; background: #fff; color: inherit; min-width: 0; }
+  #chats { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+  #chats button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #e6eaee; border-radius: 0; padding: 10px 14px; cursor: pointer; display: block; }
+  #chats button:hover { background: #f3f5f7; }
+  #chats button[aria-current] { background: #e4eefb; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  .small { font-size: 13px; color: #526070; }
+  .badge { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: #e6eaee; white-space: nowrap; }
+  .badge.waiting { background: #fde2c8; color: #7a3a00; }
+  .badge.resolved { background: #d5f0dc; color: #14532d; }
+  .badge.active { background: #dbe8fb; color: #1e4079; }
+  main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  #details { padding: 14px 20px; background: #fff; border-bottom: 1px solid #d5dbe1; }
+  #details p { margin: 4px 0 0; }
+  #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  button.primary { background: #1a56b0; border-color: #1a56b0; color: #fff; cursor: pointer; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #timeline { list-style: none; flex: 1; overflow-y: auto; margin: 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+  #timeline li { max-width: 75%; padding: 7px 12px; border-radius: 8px; background: #fff; border: 1px solid #d5dbe1; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #timeline .customer { align-self: flex-start; }
+  #timeline .agent, #timeline .staff { align-self: flex-end; background: #dff3e4; }
+  #timeline .staff { background: #dbe8fb; }
+  #timeline .note { align-self: center; max-width: 90%; background: none; border: 0; padding: 0; font-size: 13px; color: #526070; text-align: center; }
+  #timeline .alert { color: #8a3b00; font-weight: 600; }
+  time { font-size: 12px; color: #526070; display: block; }
+  .note time { display: inline; }
+  #reply { display: flex; gap: 8px; padding: 12px 20px; background: #fff; border-top: 1px solid #d5dbe1; }
+  #reply textarea { flex: 1; resize: none; }
+  #error { color: #a11; margin: 0; padding: 0 20px; }
+  #empty { margin: auto; color: #526070; }
+  :focus-visible { outline: 3px solid #1a73e8; outline-offset: 1px; }
+  @media (max-width: 760px) {
+    body { height: auto; }
+    .columns { grid-template-columns: 1fr; }
+    aside { border-right: 0; }
+    #chats { max-height: 45dvh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>NDR console</h1>
+  <dl id="metrics"></dl>
+  <p class="hint">Rescued: a new slot, address or online payment is saved in the TMS. The TMS does not show us yet if the parcel was delivered.</p>
+</header>
+<div class="columns">
+  <aside>
+    <form id="filters">
+      <select name="status" aria-label="Status">
+        <option value="">All chats</option><option value="waiting">Needs staff</option><option value="active">Agent is working</option>
+        <option value="staff">With staff</option><option value="resolved">Resolved</option><option value="stopped">Opted out</option>
+      </select>
+      <select name="reason" aria-label="Reason">
+        <option value="">All reasons</option><option value="CUSTOMER_NOT_REACHABLE">Not reachable</option><option value="ADDRESS_ISSUE">Address issue</option>
+        <option value="COD_NOT_READY">No cash</option><option value="CUSTOMER_REFUSED">Refused</option><option value="FUTURE_DELIVERY_REQUESTED">Later delivery</option>
+      </select>
+      <select name="language" aria-label="Language">
+        <option value="">All languages</option><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option>
+      </select>
+      <input name="search" type="search" placeholder="AWB or brand" aria-label="AWB or brand">
+    </form>
+    <ul id="chats"></ul>
+  </aside>
+  <main>
+    <p id="empty">Select a chat.</p>
+    <section id="details" hidden>
+      <h2 id="title"></h2>
+      <p id="customer" class="small"></p>
+      <div id="actions">
+        <button id="take_over" class="primary">Take over</button>
+        <button id="hand_back">Hand back to agent</button>
+        <button id="close">Mark as done</button>
+        <a id="link" target="_blank" rel="noopener">Customer page</a>
+      </div>
+    </section>
+    <ol id="timeline" hidden aria-label="Timeline" tabindex="0"></ol>
+    <p id="error" role="alert"></p>
+    <form id="reply" hidden>
+      <textarea id="text" rows="2" maxlength="2000" aria-label="Message to the customer" placeholder="Message to the customer. Do not promise refunds or discounts." required></textarea>
+      <button class="primary">Send</button>
+    </form>
+  </main>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const STATUS = { active: 'Agent is working', staff: 'With staff', resolved: 'Resolved', stopped: 'Opted out' };
+  const REASON = Object.fromEntries([...document.querySelector('[name=reason]').options].map((o) => [o.value, o.text]));
+  const WHY = {
+    attempt_limit: 'Too many failed attempts', already_returned: 'The parcel is already on its way back', no_clear_answer: 'No clear answer',
+    opt_out_failed: 'STOP is not saved in the TMS', message_after_stop: 'The customer wrote after STOP', write_unknown: 'The TMS may have saved the change. Check it.',
+    write_refused: 'The TMS refused the change', tms_failed: 'The TMS did not answer', change_after_return: 'Wants a change after a return', unclear: 'Not understood',
+    abuse: 'The customer is angry', human: 'Wants to talk to a person', city_change: 'Moves to another city', booking_limit: 'Too many booking changes',
+    address_fixed_no_slot: 'Address fixed, no delivery slot', no_reply: 'No reply after the reminder',
+  };
+  const SAVED = { reattempt: 'new slot', address: 'new address', 'payment-mode': 'online payment', rto: 'return to seller', 'opt-out': 'opt-out' };
+  let selected = location.hash.slice(1);
+  let drawn = '';
+
+  function make(tag, props = {}, ...children) {
+    const element = Object.assign(document.createElement(tag), props);
+    element.append(...children);
+    return element;
+  }
+  const clock = (at) => make('time', { textContent: new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) });
+
+  async function api(path, body) {
+    const res = await fetch(`/api/console/${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data;
+  }
+
+  function showMetrics(m) {
+    const minutes = m.medianMinutes;
+    const values = [
+      ['Contacted', m.contacted], ['Replied', m.replied], ['Resolved', m.resolved],
+      ['Rescued', m.rescuedPercent === null ? '–' : `${m.rescued} (${m.rescuedPercent}%)`], ['Returned', m.returned], ['Opted out', m.stopped],
+      ['Needs staff', m.waiting],
+      ['Median time to resolve', minutes === null ? '–' : minutes < 1 ? 'under 1 min' : minutes < 120 ? `${Math.round(minutes)} min` : `${(minutes / 60).toFixed(1)} h`],
+      ['AI cost per rescue', m.costPerRescueInr === null ? '–' : `₹${m.costPerRescueInr.toFixed(3)}`],
+    ];
+    $('metrics').replaceChildren(...values.map(([name, value]) => make('div', {}, make('dt', { textContent: name }), make('dd', { textContent: value }))));
+  }
+
+  function showChats(chats) {
+    const focused = document.activeElement?.dataset?.id;
+    $('chats').replaceChildren(...chats.map((c) => {
+      const badge = c.waiting ? make('span', { className: 'badge waiting', textContent: 'Needs staff' })
+        : make('span', { className: `badge ${c.status}`, textContent: STATUS[c.status] });
+      const button = make('button', { type: 'button' },
+        make('div', { className: 'row' }, make('strong', { textContent: c.brand }), badge),
+        make('div', { className: 'small', textContent: c.waiting ? WHY[c.waiting] ?? c.waiting : REASON[c.reason] ?? c.reason }),
+        make('div', { className: 'row small' }, make('span', { textContent: c.awb }), clock(c.lastAt)));
+      button.dataset.id = c.id;
+      if (c.id === selected) button.setAttribute('aria-current', 'true');
+      button.onclick = () => { selected = c.id; location.hash = c.id; $('text').value = ''; $('error').textContent = ''; refresh(); };
+      return make('li', {}, button);
+    }));
+    if (!chats.length) $('chats').append(make('li', { className: 'small', textContent: 'No chats match.', style: 'padding: 14px' }));
+    if (focused) document.querySelector(`[data-id="${focused}"]`)?.focus();
+  }
+
+  function entry({ at, type, data }) {
+    if (['customer', 'agent', 'staff'].includes(type)) {
+      const who = type === 'staff' ? data.by : type === 'agent' ? 'Agent' : 'Customer';
+      const when = clock(at);
+      when.prepend(`${who}, `);
+      return make('li', { className: type, textContent: data.text }, when);
+    }
+    const text = {
+      ai: () => `AI read this as: ${[data.intent, data.day, data.slot].filter(Boolean).join(', ')}`,
+      write: () => `Saved in the TMS: ${SAVED[data.action]} ${Object.values(data.body ?? {}).filter(Boolean).join(', ')}`,
+      needs_staff: () => `Needs staff: ${WHY[data.reason] ?? data.reason}`,
+      error: () => `Error from the ${data.source === 'ai' ? 'AI' : 'TMS'}: ${data.message ?? [data.status, data.code].filter(Boolean).join(' ')}`,
+      take_over: () => `${data.by} took over`,
+      hand_back: () => `${data.by} handed back to the agent`,
+      close: () => `${data.by} marked this as done`,
+    }[type]?.() ?? type;
+    return make('li', { className: `note${type === 'needs_staff' || type === 'error' ? ' alert' : ''}` }, `${text} · `, clock(at));
+  }
+
+  function showChat(c) {
+    const isStaff = c.status === 'staff';
+    const taken = isStaff && c.timeline.findLast((e) => e.chat === c.id && ['take_over', 'needs_staff', 'hand_back'].includes(e.type))?.type === 'take_over';
+    for (const id of ['details', 'timeline']) $(id).hidden = false;
+    $('empty').hidden = true;
+    $('title').textContent = `${c.brand}, ${c.awb}: ${STATUS[c.status]}`;
+    $('customer').textContent = [
+      [c.customer.name, c.customer.phone].filter(Boolean).join(', '),
+      [c.address.line1, c.address.city, c.address.pincode].filter(Boolean).join(', '),
+      `${REASON[c.reason] ?? c.reason}, attempt ${c.attempt}, ${c.paymentMode}`,
+    ].filter(Boolean).join(' · ');
+    $('take_over').hidden = c.status === 'stopped' || taken;
+    $('hand_back').hidden = $('reply').hidden = !taken;
+    $('link').href = `/chat/${c.id}`;
+    const now = JSON.stringify(c.timeline);
+    if (now === drawn) return;
+    drawn = now;
+    $('timeline').replaceChildren(...c.timeline.map(entry));
+    $('timeline').scrollTop = $('timeline').scrollHeight;
+  }
+
+  async function refresh() {
+    try {
+      const id = selected;
+      const [list, chat] = await Promise.all([api(`chats?${new URLSearchParams(new FormData($('filters')))}`), id && api(`chats/${id}`)]);
+      showMetrics(list.metrics);
+      showChats(list.chats);
+      if (chat && id === selected) showChat(chat);
+      if ($('error').dataset.from === 'refresh') $('error').textContent = '';
+    } catch (error) {
+      $('error').textContent = `Could not load: ${error.message}`;
+      $('error').dataset.from = 'refresh';
+    }
+  }
+
+  async function act(body) {
+    const buttons = document.querySelectorAll('main button');
+    buttons.forEach((b) => { b.disabled = true; });
+    $('error').textContent = '';
+    let done = true;
+    try { showChat(await api(`chats/${selected}`, body)); } catch (error) {
+      done = false;
+      $('error').textContent = `Not done: ${error.message}`;
+      $('error').dataset.from = 'action';
+    }
+    buttons.forEach((b) => { b.disabled = false; });
+    refresh();
+    return done;
+  }
+
+  for (const action of ['take_over', 'hand_back', 'close']) $(action).onclick = () => act({ action });
+  $('reply').onsubmit = async (event) => {
+    event.preventDefault();
+    if (await act({ action: 'message', text: $('text').value })) $('text').value = '';
+  };
+  $('filters').oninput = refresh;
+  $('filters').onsubmit = (event) => event.preventDefault();
+
+  (async function poll() {
+    await refresh();
+    setTimeout(poll, 5000);
+  })();
+</script>
+</body>
+</html>

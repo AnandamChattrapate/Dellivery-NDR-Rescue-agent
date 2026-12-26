@@ -2,7 +2,7 @@
 
 An agent that contacts customers after a failed delivery, fixes the problem in chat, and writes the result to the transport system (TMS).
 
-Status: v1. The chat works on the customer chat page and through the eval endpoints, for all five failure reasons, in English, Hinglish, Hindi and Tamil. After 30 minutes of silence the service saves one reminder, then the case goes to staff. The poller and the staff console do not exist yet. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
+Status: v1. The chat works on the customer chat page and through the eval endpoints, for all five failure reasons, in English, Hinglish, Hindi and Tamil. After 30 minutes of silence the service saves one reminder, then the case goes to staff. The service finds new cases in the TMS by itself, and staff follow and take over chats in a console. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
 
 ## Run
 
@@ -33,16 +33,31 @@ Each chat has its own page: `/chat/{conversation_id}`. It works on a phone, show
 
 The random id in the link is the only protection, so anyone with the link can read and answer the chat. Do not share it.
 
-Nothing sends the link to the customer yet. For now, start a chat with the eval endpoint below, then open the page with its `conversation_id`.
+Nothing sends the link to the customer yet. Staff can open it from the console.
 
 | Request | Response |
 |---|---|
-| `GET /api/chat/{id}/messages` | `{"brand","messages":[{"from","text","at"}]}`, with `from` as `agent` or `customer` |
+| `GET /api/chat/{id}/messages` | `{"brand","messages":[{"from","text","at"}]}`, with `from` as `agent`, `staff`, `customer` or `notice`. Staff messages also have `by`, the name that the staff member typed at sign-in. |
 | `POST /api/chat/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}`, after the TMS write has finished |
+
+## Staff console
+
+Open `/console` and sign in with your name and the shared password from `CONSOLE_PASSWORD`. Without that variable, the console returns 404.
+
+- **Metrics:** contacted, replied, resolved, rescued, returned, opted out, needs staff, median time to resolve, and AI cost per rescue in rupees (`USD_TO_INR`, 90 by default).
+- **List:** chats that need staff come first. Filter by status, reason or language, or search by AWB or brand. The list shows 200 chats at most.
+- **Chat:** every event of the parcel, also from its other chats.
+- **Take over:** the agent goes silent, and staff write to the customer. Then hand back to the agent, or mark the case as done. After STOP, nobody can write.
+
+"Rescued" means that a new slot, address or online payment is saved in the TMS. It does not mean that the parcel was delivered.
+
+## Automatic start of chats
+
+Set `POLLER=1` and `TMS_API_KEY`. Every minute the service reads the end of the TMS case list and starts one chat for each new case. Once an hour it reads the whole list. The first read takes about 3 minutes and does not message cases that failed more than 30 minutes ago.
 
 ## Eval endpoints
 
-They work only when `EVAL_HOOKS=1`. Otherwise they return 404.
+They work only when `EVAL_HOOKS=1`. Otherwise they return 404. If an answer takes more than 25 seconds, the response starts with spaces, so that a proxy does not cut it. It is still valid JSON.
 
 | Request | Response |
 |---|---|

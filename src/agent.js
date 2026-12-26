@@ -14,6 +14,8 @@ const FIRST_QUESTION = {
 };
 const ADDRESS_QUESTIONS = ['address', 'pincode', 'landmark'];
 const MAX_REPEATS = 2;
+// Staff get these cases, but the customer is not waiting for a person.
+const QUIET_REASONS = ['message_after_stop', 'opt_out_failed', 'address_fixed_no_slot', 'no_reply'];
 
 // Status: active, resolved, staff (a person must act, the agent is silent) or stopped (opted out, silent for good).
 export function createAgent({ store, llm, settings, now = Date.now }) {
@@ -29,21 +31,22 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
     return turn;
   }
 
+  const reasonOf = (ndr) => (ndr.reason_code in FIRST_QUESTION ? ndr.reason_code : 'CUSTOMER_NOT_REACHABLE');
+
+  function firstState(ndr, language) {
+    const asking = FIRST_QUESTION[reasonOf(ndr)];
+    const want = asking === 'address' ? { address: {} } : {};
+    return { asking, want, confirming: null, repeats: 0, question: reply(language, `ask_${asking}`) };
+  }
+
   // Returns null when the TMS does not know the parcel.
   async function start(awb, tms) {
     const ndr = await tms.getNdr(awb);
     if (!ndr) return null;
     return inOrder(ndr.ndr_id, async () => {
       const shipment = await tms.getShipment(awb);
-      const reason = ndr.reason_code in FIRST_QUESTION ? ndr.reason_code : 'CUSTOMER_NOT_REACHABLE';
-      const chat = {
-        ndr,
-        status: 'active',
-        language: LANGUAGES.includes(ndr.customer?.preferred_language) ? ndr.customer.preferred_language : 'en',
-        state: { asking: FIRST_QUESTION[reason], want: {}, confirming: null, repeats: 0 },
-      };
-      if (reason === 'ADDRESS_ISSUE') chat.state.want.address = {};
-      chat.state.question = reply(chat.language, `ask_${chat.state.asking}`);
+      const language = LANGUAGES.includes(ndr.customer?.preferred_language) ? ndr.customer.preferred_language : 'en';
+      const chat = { ndr, status: 'active', language, state: firstState(ndr, language) };
       chat.id = store.addConversation(chat);
 
       const turn = createTurn(chat, tms);
@@ -56,7 +59,7 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       } else if (shipment.status === 'RTO_CONFIRMED' || wrote(ndr, 'rto')) {
         messages = turn.toStaff('already_returned');
       } else {
-        messages = [reply(chat.language, reason, { brand: ndr.brand })];
+        messages = [reply(chat.language, reasonOf(ndr), { brand: ndr.brand })];
       }
       return { conversationId: chat.id, messages: finish(chat, messages) };
     });
@@ -75,9 +78,46 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
   function history(id) {
     const chat = store.getConversation(id);
     if (!chat) return null;
-    const messages = store.events(id).filter(({ type }) => type === 'customer' || type === 'agent')
-      .map(({ type, at, data }) => ({ from: type, text: data.text, at }));
+    const notice = (name, values) => ({ from: 'notice', text: reply(chat.language, name, values) });
+    const messages = store.events(id).flatMap(({ type, at, data }) => {
+      if (type === 'customer' || type === 'agent') return { from: type, text: data.text, at };
+      if (type === 'staff') return { from: type, by: data.by, text: data.text, at };
+      if (type === 'needs_staff' && !QUIET_REASONS.includes(data.reason)) return { ...notice('connecting'), at };
+      if (type === 'take_over') return { ...notice('joined', { name: data.by }), at };
+      if (type === 'hand_back') return { ...notice('assistant_back'), at };
+      return [];
+    });
     return { brand: chat.ndr.brand, messages };
+  }
+
+  // A person takes over, writes, hands back or closes. Resolves to false when the chat does not allow it.
+  function staffAct(id, { action, by, text }) {
+    return inOrder(store.getConversation(id).ndr_id, () => {
+      const chat = store.getConversation(id);
+      const optedOut = chat.status === 'stopped' || wrote(chat.ndr, 'opt-out');
+      if (optedOut && action !== 'close') return false; // nobody may message this customer again
+      if ((action === 'message' || action === 'hand_back') && chat.status !== 'staff') return false;
+
+      if (action === 'message') {
+        store.addEvent(id, 'staff', { by, text });
+        return true;
+      }
+      store.addEvent(id, action, { by });
+      let messages = [];
+      if (action === 'take_over') {
+        chat.status = 'staff';
+        chat.state.confirming = null;
+      } else if (action === 'hand_back') {
+        chat.status = 'active';
+        chat.state = { ...firstState(chat.ndr, chat.language), reminded: chat.state.reminded };
+        messages = [chat.state.question];
+      } else {
+        chat.status = optedOut ? 'stopped' : 'resolved';
+        Object.assign(chat.state, { asking: null, want: {}, confirming: null, repeats: 0 });
+      }
+      finish(chat, messages);
+      return true;
+    });
   }
 
   // Sends the one reminder to each silent chat. A chat that is silent again after it goes to staff.
@@ -423,5 +463,5 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
     return { handle, toStaff };
   }
 
-  return { start, receive, remind, history };
+  return { start, receive, remind, history, staffAct };
 }

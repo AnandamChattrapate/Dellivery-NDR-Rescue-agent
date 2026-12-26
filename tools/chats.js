@@ -9,6 +9,7 @@ const istTime = (ms) => new Date(ms + 5.5 * 3_600_000).toISOString().slice(0, 19
 const shown = {
   customer: (d) => `customer: ${d.text}`,
   agent: (d) => `agent: ${d.text}`,
+  staff: (d) => `staff (${d.by}): ${d.text}`,
   ai: (d) => `  [AI: ${[d.intent, d.day, d.slot, d.language].filter(Boolean).join(', ')}]`,
   write: (d) => `  [saved to TMS: ${d.action} ${JSON.stringify(d.body ?? {})}]`,
   needs_staff: (d) => `  [NEEDS STAFF: ${d.reason}]`,

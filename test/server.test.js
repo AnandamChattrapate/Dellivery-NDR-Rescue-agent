@@ -110,3 +110,21 @@ test('a chat page still works after a restart', async (t) => {
   assert.match(replied.messages[0].text, /not message you again/);
   assert.deepEqual(after.writes.map(([action]) => action), ['opt-out']);
 });
+
+test('a slow answer sends spaces first, and is still valid JSON', async (t) => {
+  let finish;
+  const agent = { start: () => new Promise((resolve, reject) => { finish = { resolve, reject }; }) };
+  const server = createServer({ agent, createTms: () => ({}), evalHooks: true, keepAliveMs: 1 }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const open = () => fetch(`http://127.0.0.1:${server.address().port}/api/eval/conversations`, {
+    method: 'POST', body: JSON.stringify({ awb: 'AWB1', tms_api_key: 'k' }),
+  });
+  const slow = await open(); // resolves with the first byte, before the agent has finished
+  finish.resolve({ conversationId: 'c1', messages: ['Hello'] });
+  assert.deepEqual(await slow.json(), { conversation_id: 'c1', messages: [{ text: 'Hello' }] });
+
+  const failed = await open();
+  finish.reject(new Error('broken'));
+  await assert.rejects(failed.text());
+});

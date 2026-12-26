@@ -38,6 +38,10 @@ We cannot ask the client, so we follow the written brief and note each assumptio
 | Third failed attempt | Nothing | Staff take over. The brief gives no number. |
 | Test server | Nothing | The city rule is off there (`CITY_CHANGE_TO_STAFF=0`), because every sandbox parcel starts in Mumbai. Real customers need it on. |
 | Reminder time | One reminder, no time given | 30 minutes, as a setting |
+| Cases from before the first start | Nothing | The agent does not message a case that failed more than 30 minutes before the first read. The desk already works on it. |
+| Rescued | "I see how many we rescued" | A new slot, address or online payment is saved in the TMS. The sandbox does not show deliveries, so the console says so. |
+| Staff sign-in | Nothing | One shared password, and each person types a name. Real use needs the client's own sign-in. |
+| Cost in rupees | "More than ten rupees" needs a story | 90 rupees for a dollar, as a setting. It counts only the AI cost. |
 | Silence after the reminder | The case goes to the NDR desk | The agent never returns a parcel because of silence. |
 
 ## Rules from the client

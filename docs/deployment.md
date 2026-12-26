@@ -23,6 +23,16 @@ read -rsp 'Paste the AI key: ' K; echo; printf 'LLM_API_KEY=%s\n' "$K" | install
 
 Then run `systemctl restart ndr-rescue`.
 
+### Turn on the staff console and the automatic start
+
+Both need a secret. Run this on the VPS. It asks for each one and does not show it.
+
+```bash
+read -rsp 'Console password: ' P; echo; read -rsp 'TMS key: ' T; echo; printf 'CONSOLE_PASSWORD=%s\nTMS_API_KEY=%s\nPOLLER=1\n' "$P" "$T" >> /home/ndr/app/.env; unset P T; systemctl restart ndr-rescue
+```
+
+Use a long, random password: all staff share it, and the console shows customer addresses. Use a TMS key that no test uses. Otherwise the service and the test both start a chat for the same parcel.
+
 ### Saved data and logs
 
 The database keeps every chat: each message, AI answer with its cost, TMS write, error, and handover to staff. There is no copy on another computer yet.
@@ -74,7 +84,7 @@ The first deployment can fail before steps 4 and 6 are complete. This is correct
 | `EVAL_HOOKS` | `1`, because the automated tests need the endpoints |
 | `CITY_CHANGE_TO_STAFF` | `0` for the automated tests, `1` for real customers. See `decisions.md`. |
 
-Railway sets `PORT`. The `Dockerfile` sets `DB_PATH`. `TMS_API_KEY` is optional for now, because each test sends its own key. The service keeps test keys in memory only. After a restart, an open test chat cannot save to the TMS, so its next change goes to staff.
+Railway sets `PORT`. The `Dockerfile` sets `DB_PATH`. `TMS_API_KEY` is optional without `POLLER=1`, because each test sends its own key. The service keeps test keys in memory only. After a restart, an open test chat cannot save to the TMS, so its next change goes to staff.
 
 ## Checks after deployment
 
