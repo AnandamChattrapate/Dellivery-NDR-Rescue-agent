@@ -33,7 +33,7 @@ The agent always repeats the details and saves them only after the customer says
 
 ![A message goes through a STOP check, then code or the AI reads it. The rules then ask a question, confirm the details, save the change, or give the case to staff.](docs/diagrams/one-message.svg)
 
-Staff get the case when the customer is angry, asks for a person, or is still not clear after three questions. They also get it after too many booking changes, after a third failed delivery, or when the TMS does not save a change.
+Staff get the case when the customer is angry, asks for a person twice, or is still not clear after three questions. At the first request for a person, the agent offers to fix the problem in the chat. They also get it after too many booking changes, after a third failed delivery, or when the TMS does not save a change.
 
 ## One chat, step by step
 
@@ -102,12 +102,12 @@ On its first start, the poller reads the whole list in about 3 minutes. It does 
 
 | Command | What it does | Result |
 |---|---|---|
-| `npm test` | Unit tests, without the network | 112 of 112 |
+| `npm test` | Unit tests, without the network | 116 of 116 |
 | `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
-| `npm run test:hard` | 160 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP | 160 of 160, first run 142 |
+| `npm run test:hard` | 180 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 180 of 180, first run 161 |
 | `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |
 
-These are the results of 26 December 2026. We fixed the agent with the sample chats and the hard chats. For new difficult messages, expect a result near the first run of the hard chats, 89%.
+These are the results of 27 December 2026, and of 26 December for the sandbox test. We fixed the agent with the sample chats and the hard chats. For new difficult messages, expect a result near the first run of the hard chats, 89%.
 
 The last three commands use AI credit. Run one at a time, because the AI key allows 60 requests a minute. The sandbox test needs `TMS_API_KEY`, and the service needs `EVAL_HOOKS=1`.
 

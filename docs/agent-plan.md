@@ -78,7 +78,7 @@ The customer can change the flow. Example: "Wait, my brother ordered it" stops t
 | "Stop fooling me, you liars" | This is anger, not an opt-out. Closes politely and offers the operations team. No write. |
 | "Who won the match?" | Goes back to the delivery question |
 | "Give me 20% off" | Says that it cannot promise this. Offers a new delivery or a return. |
-| "I want to talk to a person" | Hands over to staff |
+| "I want to talk to a person" | Offers help once and asks the open question again. A second request, or a request with no open question, goes to staff. |
 
 ### After STOP
 

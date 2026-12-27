@@ -149,6 +149,12 @@ const TEXTS = {
     'माफ़ कीजिए, हम आपका मैसेज समझ नहीं पाए।',
     'மன்னிக்கவும், உங்கள் மெசேஜ் எங்களுக்குப் புரியவில்லை.',
   ],
+  offer_help: [
+    'We can help you with this here, right now. If you still want to talk to a person, please say so again, and our team will contact you.',
+    'Hum isme abhi yahin aapki madad kar sakte hain. Agar aap phir bhi kisi vyakti se baat karna chahte hain, to dobara bataiye, hamari team aapse sampark karegi.',
+    'हम इसमें अभी यहीं आपकी मदद कर सकते हैं। अगर आप फिर भी किसी व्यक्ति से बात करना चाहते हैं, तो दोबारा बताइए, हमारी टीम आपसे संपर्क करेगी।',
+    'இதற்கு இங்கேயே, இப்போதே உதவ முடியும். நீங்கள் இன்னும் ஒருவரிடம் பேச விரும்பினால், மீண்டும் சொல்லுங்கள், எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.',
+  ],
   sorry_staff: [
     'We are sorry for the trouble. Our team will contact you and help you with this delivery.',
     'Aapko hui pareshani ke liye hum maafi chahte hain. Hamari team aapse sampark karke is delivery mein madad karegi.',

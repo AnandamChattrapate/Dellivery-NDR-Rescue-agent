@@ -55,6 +55,9 @@ test('only a message that holds nothing but a day and a time counts as simple', 
 test('the AI sees only everyday words', () => {
   assert.equal(mask('I am at Example Heights now, come tomorrow'), 'I am at [X] now, come tomorrow');
   assert.equal(mask('mera naam Zubin hai, kal shaam ko bhej do'), 'mera naam [X] hai, kal shaam ko bhej do');
+  assert.equal(mask('My order failed, please transfer this to the support team'), 'My order failed, please transfer this to the support team');
+  assert.equal(mask('मुझे कस्टमर केयर से बात करनी है'), 'मुझे कस्टमर केयर से बात करनी है');
+  assert.equal(mask('எனக்கு மேனேஜரிடம் பேச வேண்டும்'), 'எனக்கு மேனேஜரிடம் பேச வேண்டும்');
   assert.equal(mask('कल शाम को भेज दीजिए'), 'कल शाम को भेज दीजिए');
   assert.equal(mask('28 december evening, 5 pm'), '28 december evening, 5 pm');
   assert.equal(mask('புதன்கிழமை காலையில் வாங்க'), 'புதன்கிழமை காலையில் வாங்க');

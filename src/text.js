@@ -41,7 +41,7 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   refuse refused reject rejected back take it's don't didn't cannot can't won't i'll i'm that's stop unsubscribe start opt out
   brother sister wife husband father mother son daughter friend family neighbour neighbor someone nobody mistake fake fraud
   office work job travelling traveling outside town busy sleeping hospital idiot idiots stupid hell
-  team human person manager customer care support help talk speak complaint also only just already again still
+  failed transfer forward escalate team human person manager customer care support help talk speak complaint also only just already again still
   same other another different first second third last one two three four five six seven eight nine ten
   mai main hu ek do teen char paanch das par pay wo woh ye yeh is us log logo jo jab tab ab hi na ne lo le liya diya de di karke karenge
   denge aayega aaye aaiye bolo bol bata samajh pata naam mandir somvar mangalvar budhvar guruvar shukravar shanivar ravivar itwar
@@ -51,17 +51,17 @@ const EVERYDAY = words(`a an to do s t m re ll ve so but or if then by as be bee
   careless unprofessional real representative executive staff member supervisor contact connect purchase purchased placed anything nothing everything
   cheaper reduce lower half deal offers bonus voucher rain election win winner song actor accept took
   bakwaas bakwas sharam besharam chor thag dhokha dhokebaaz jhooth jhoothe jhoota ghatiya gussa dimaag dimag khao khaao tang pareshan faltu bewakoof nalayak
-  gadhe ullu kamine saale kutte insaan insan aadmi baat karao karwao karni kharida khareeda lagao sasta daam rate mausam barish gaana picture chunav jeeta
+  gadhe ullu kamine saale kutte insaan insan aadmi bulao bulaiye baat karao karwao karni kharida khareeda lagao sasta daam rate mausam barish gaana picture chunav jeeta
   jeetega jeet achhi achha acchi
   चोर धोखा धोखेबाज झूठ झूठे घटिया बकवास शर्म बेशर्म दिमाग गुस्सा तंग पागल बेवकूफ मूर्ख सेवा कंपनी सर्विस कम पैसों सस्ता दाम कीमत रेट ऑफर डिस्काउंट कूपन
-  इंसान आदमी व्यक्ति बात कराओ कराइए करनी अधिकारी मैनेजर टीम खरीदा खरीदी मंगाया मँगाया मंगवाया जरूरत इसकी मौसम बारिश फिल्म गाना चुनाव मैच क्रिकेट स्कोर
+  इंसान आदमी व्यक्ति बात कराओ कराइए करनी अधिकारी मैनेजर कस्टमर केयर सुपरवाइजर एजेंट सपोर्ट बुलाओ बुलाइए टीम खरीदा खरीदी मंगाया मँगाया मंगवाया जरूरत इसकी मौसम बारिश फिल्म गाना चुनाव मैच क्रिकेट स्कोर
   जीता जीतेगा जीत बताओ बताइए बता सुनाओ अच्छा अच्छी मुझसे आपसे किसी बहुत खराब
   சேவை மோசம் மிக மிகவும் வெட்கம் வெட்கமாக திருடர்கள் திருடன் ஏமாற்று ஏமாற்றுகிறீர்கள் பொய் முட்டாள் முட்டாள்கள் பயனற்றவர்கள் பயனற்ற கோபம் தொந்தரவு
   செய்யாதீர்கள் செய்யாதே நிறுவனம் கம்பெனி விலை குறை குறைத்தால் குறைக்க குறைவாக வாங்குவேன் வாங்கவில்லை வாங்கினேன் எதுவும் எதையும் ஏதாவது சலுகை இலவசமாக
   mind minds changed experience moron morons idiots nikamme பணத்தை அறிவே அறிவு மோசமான எடுத்துக்கோங்க
   harassment harassing crooks criminals pathetic disappointed iski iska zaroorat zarurat jarurat chalega chalegi milegi bechna lootere badtameez
   நீங்க எல்லாம் எல்லாரும் திருடங்க திருட்டு ஆஃபர் இருக்கா இருக்கு இருக்கிறது பண்ணுங்க பண்ணு பண்ண குடுங்க அனுப்புங்க வேணாங்க சாயங்காலம் சாயந்திரம்
-  மனிதர் மனிதரிடம் ஆள் ஆளிடம் அதிகாரி பேச பேசணும் வானிலை மழை படம் பாடல் சினிமா நல்ல சொல்லுங்கள் சொல்லு தேர்தல் மேட்ச் கிரிக்கெட் ஜெயித்தார் வென்றார்
+  மேனேஜர் மேனேஜரிடம் கஸ்டமர் கேர் அதிகாரியிடம் உடன் தான் ஒருவர் ஒருவரிடம் யாரிடமாவது மனிதர் மனிதரிடம் ஆள் ஆளிடம் அதிகாரி பேச பேசணும் வானிலை மழை படம் பாடல் சினிமா நல்ல சொல்லுங்கள் சொல்லு தேர்தல் மேட்ச் கிரிக்கெட் ஜெயித்தார் வென்றார்
   யாரு வந்தா வந்தால் போதும் கொண்டு மூலம் அனுப்பலாமா வரலாமா கூகுள் பே தேவையில்லை தேவை எனக்கு உங்களுக்கு
   possible buy bought dun dunga doon karun mangaya manga silent
   wait works working company data safe secure privacy private details personal info information match cricket score won weather joke movie news recommend suggest time instead didnt cant wont wasnt isnt isn wasn didn couldn wouldn there any none

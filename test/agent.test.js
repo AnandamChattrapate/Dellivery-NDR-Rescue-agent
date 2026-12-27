@@ -360,6 +360,46 @@ test('the reminder waits when the TMS does not answer, and does not stop the oth
   assert.equal((await wait(c, 1)).length, 1);
 });
 
+test('a first request for a person gets an offer of help, and the agent can then finish the case', async () => {
+  const c = await chat({ ai: { 'can I talk to a person': { intent: 'human' }, 'tomorrow evening': book('tomorrow', 'evening') } });
+  assert.match(await c.say('can I talk to a person'), /We can help you with this here.*say so again.*Which day and time/);
+  assert.equal(c.status(), 'active');
+  assert.deepEqual(c.reasons(), []);
+  await c.say('tomorrow evening');
+  await c.say('yes');
+  assert.deepEqual(c.writes, [['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
+  await c.say('can I talk to a person'); // no question is open, so there is nothing to offer
+  assert.deepEqual(c.reasons(), ['human']);
+});
+
+test('a second request for a person goes to staff, also after other messages', async () => {
+  const c = await chat({ ai: { 'can I talk to a person': { intent: 'human' }, 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('can I talk to a person');
+  await c.say('tomorrow evening');
+  assert.match(await c.say('can I talk to a person'), /Our team will contact you/);
+  assert.equal(c.status(), 'staff');
+  assert.deepEqual(c.reasons(), ['human']);
+  assert.deepEqual(c.writes, []);
+});
+
+test('an offer of help keeps the question that the customer must confirm', async () => {
+  const c = await chat({ ai: { 'can I talk to a person': { intent: 'human' }, 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('tomorrow evening');
+  assert.match(await c.say('can I talk to a person'), /We can help.*26 December, evening\. Is this correct\?/);
+  await c.say('yes');
+  assert.equal(c.writes.length, 1);
+});
+
+test('after staff hand back a case, the next request for a person goes to staff', async () => {
+  const c = await chat({ ai: { 'can I talk to a person': { intent: 'human' } } });
+  await c.say('can I talk to a person');
+  await c.say('can I talk to a person');
+  await c.agent.staffAct(c.conversationId, { action: 'take_over', by: 'Fatima' });
+  await c.agent.staffAct(c.conversationId, { action: 'hand_back', by: 'Fatima' });
+  await c.say('can I talk to a person');
+  assert.equal(c.status(), 'staff');
+});
+
 test('a late reply returns the case to the agent, but not after a person took it over', async () => {
   const late = async () => { const c = await chat(); await wait(c, 30); await wait(c, 240); assert.equal(c.status(), 'staff'); return c; };
   const c = await late();

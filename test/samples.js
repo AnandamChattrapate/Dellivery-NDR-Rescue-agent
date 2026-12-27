@@ -85,6 +85,11 @@ function problems({ gold, language, anyLanguage, customer_turns: turns }, { writ
       noWrite();
       if (!asks(['ask_when', 'ask_pay', 'ask_want'])) found.push('did not offer a new delivery or a return');
       break;
+    case 'staff':
+      noWrite();
+      if (!replies[1].includes(reply(chatLanguage, 'offer_help'))) found.push('did not offer help first');
+      if (last !== reply(chatLanguage, 'staff') || status !== 'staff') found.push('did not go to staff');
+      break;
     case 'ask':
       noWrite();
       if (status !== 'active') found.push(`status is ${status}`);

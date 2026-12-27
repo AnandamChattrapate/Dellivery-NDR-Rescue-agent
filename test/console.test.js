@@ -106,6 +106,7 @@ test('STOP still works after a takeover', async (t) => {
 test('the list filters chats, and a takeover removes the chat from the waiting list', async (t) => {
   const c = await serve(t);
   await c.say('can I talk to a person');
+  await c.say('can I talk to a person');
   const waiting = await c.list('?status=waiting&reason=CUSTOMER_REFUSED&language=en&search=awb1');
   assert.deepEqual(waiting.chats.map((x) => [x.id, x.waiting]), [[c.id, 'human']]);
   assert.equal(waiting.metrics.waiting, 1);
@@ -146,6 +147,7 @@ test('customers who did not reply have their own list', async (t) => {
 test('the customer sees when the team takes the case, but no notice after STOP', async (t) => {
   const notices = (c) => c.agent.history(c.id).messages.filter((m) => m.from === 'notice').map((m) => m.text);
   const c = await serve(t);
+  await c.say('can I talk to a person');
   await c.say('can I talk to a person');
   assert.deepEqual(notices(c), ['Connecting you to our delivery team.']);
   await c.act('take_over');

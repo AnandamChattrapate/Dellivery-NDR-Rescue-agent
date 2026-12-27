@@ -35,6 +35,7 @@ We cannot ask the client, so we follow the written brief and note each assumptio
 | Privacy question | No phone numbers or addresses in third-party AI logs | We say who sees the details. We do not say that nothing is stored, because we store the chat for staff. |
 | Move to another city | Nothing | Staff handle it. The TMS accepts it, but we do not know if the courier can deliver there in time. |
 | Booking changes | Never double-book | Three changes are allowed, then staff take over. The brief gives no number. |
+| A customer asks for a person | Nothing | The agent offers help once, because it can fix most cases at once. A second request always goes to staff. Decided 27 Dec 2026. |
 | Third failed attempt | Nothing | Staff take over. The brief gives no number. |
 | Test server | Nothing | The city rule is off there (`CITY_CHANGE_TO_STAFF=0`), because every sandbox parcel starts in Mumbai. Real customers need it on. |
 | Reminder time | One reminder, no time given | A day before the parcel can go back. The brief and the TMS give no deadline, so 72 hours is our assumption. The text says that the parcel *may* go back, and gives no time. The agent first checks that the TMS still shows a failed delivery. |

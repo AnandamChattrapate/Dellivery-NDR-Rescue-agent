@@ -110,7 +110,7 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
         chat.state.confirming = null;
       } else if (action === 'hand_back') {
         chat.status = 'active';
-        chat.state = { ...firstState(chat.ndr, chat.language), reminded: chat.state.reminded };
+        chat.state = { ...firstState(chat.ndr, chat.language), reminded: chat.state.reminded, offeredHelp: chat.state.offeredHelp };
         messages = [chat.state.question];
       } else {
         chat.status = optedOut ? 'stopped' : 'resolved';
@@ -375,6 +375,11 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
           return state.asking ? repeat([say('only_delivery')]) : [say('only_delivery')];
         case 'unclear':
           return state.asking ? repeat([say('not_understood')]) : toStaff('unclear');
+        case 'human':
+          // Offer help once. A second request always reaches a person.
+          if (!state.asking || state.offeredHelp) return toStaff('human');
+          state.offeredHelp = true;
+          return repeat([say('offer_help')]);
         case 'abuse':
           return toStaff('abuse', 'sorry_staff');
         default:
