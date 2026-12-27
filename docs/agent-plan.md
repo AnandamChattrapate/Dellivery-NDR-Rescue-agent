@@ -148,7 +148,7 @@ A second switch to online payment is blocked, because it sends a second payment 
 | The TMS is slow or returns errors | The TMS client already tries up to 6 times with the same key |
 | The TMS still fails | The agent tells the customer that the team will complete it. Staff get the case, with a note that the write may have happened. |
 | Opt-out fails in the TMS | We still stop all messages. Staff get the case. |
-| The AI fails or gives an empty answer | Up to 3 tries. Then code reads a simple day and time, or the agent asks again. After the third failure in a row, staff take over. STOP, yes and no still work. |
+| The AI fails or gives an empty answer | Two tries with Claude Haiku 5.5 and one with GPT-6 Luna. Then code reads a simple day and time, or the agent asks again. After the third failure in a row, staff take over. STOP, yes and no still work. |
 | The AI request limit (60 a minute) | The agent waits for the time that the AI service gives, up to 20 seconds. A message with only a day and a time does not use the AI. |
 | Code cannot read an address | The agent asks again. After the second failure, staff take over. The AI does not get the text. |
 | The reply is not clear | The agent asks again. After the third unclear reply in a row, staff take over. |

@@ -16,7 +16,10 @@ const settings = loadSettings();
 const store = createStore(env.DB_PATH || 'ndr-rescue.db');
 const agent = createAgent({
   store,
-  llm: createLlm({ url: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL || 'anthropic/claude-haiku-5-5' }),
+  llm: createLlm({
+    url: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY,
+    model: env.LLM_MODEL || 'anthropic/claude-haiku-5-5', fallbackModel: env.LLM_FALLBACK_MODEL || 'openai/gpt-6-luna',
+  }),
   settings,
 });
 // One client for each key, because the TMS counts requests for each key.

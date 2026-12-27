@@ -7,22 +7,24 @@ const answer = (content) => new Response(JSON.stringify({ choices: [{ message: {
 const limited = (seconds) => new Response('{}', { status: 429, headers: { 'Retry-After': String(seconds) } });
 
 // `replies` are used one per request, in order.
-function setup(replies) {
+function setup(replies, options) {
   let clock = 0;
   const at = [];
+  const models = [];
   const llm = createLlm({
     url: 'https://ai.test', apiKey: 'k', model: 'm',
-    fetch: async () => { at.push(clock); return replies.shift()(); },
+    fetch: async (_url, { body }) => { at.push(clock); models.push(JSON.parse(body).model); return replies.shift()(); },
     now: () => clock,
     sleep: async (ms) => { clock += ms; },
+    ...options,
   });
-  return { llm, at };
+  return { llm, at, models };
 }
 const good = () => answer(JSON.stringify(GOOD));
 
 test('a valid answer is returned with its cost', async () => {
   const { llm } = setup([good]);
-  assert.deepEqual(await llm.classify({}), { ...GOOD, costUsd: 0.0002 });
+  assert.deepEqual(await llm.classify({}), { ...GOOD, model: 'm', costUsd: 0.0002 });
 });
 
 test('empty, broken and not allowed answers are tried again, three times at most', async () => {
@@ -31,6 +33,13 @@ test('empty, broken and not allowed answers are tried again, three times at most
   const bad = setup(Array(4).fill(() => answer('')));
   await assert.rejects(bad.llm.classify({}));
   assert.equal(bad.at.length, 3);
+});
+
+test('when the first model fails twice, the second model answers', async () => {
+  const down = () => new Response('{}', { status: 503 });
+  const { llm, models } = setup([down, () => answer(''), good], { fallbackModel: 'second' });
+  const { intent, model } = await llm.classify({});
+  assert.deepEqual([intent, model, models], ['reschedule', 'second', ['m', 'm', 'second']]);
 });
 
 test('at the request limit it waits as long as the AI service says', async () => {

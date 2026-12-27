@@ -49,12 +49,12 @@ const SCHEMA = {
   },
 };
 
-// `url` is the full chat completions address.
-export function createLlm({ url, apiKey, model, fetch = globalThis.fetch, now = Date.now, sleep = delay }) {
+// `url` is the full chat completions address. The last try uses `fallbackModel`, in case the first model is down.
+export function createLlm({ url, apiKey, model, fallbackModel = model, fetch = globalThis.fetch, now = Date.now, sleep = delay }) {
   // The request limit is per key, so one refused request holds back all others.
   let blockedUntil = 0;
 
-  async function ask(context) {
+  async function ask(context, model) {
     const wait = blockedUntil - now();
     if (wait > MAX_WAIT_MS) throw new Error('AI request limit reached');
     if (wait > 0) await sleep(wait);
@@ -78,7 +78,7 @@ export function createLlm({ url, apiKey, model, fetch = globalThis.fetch, now = 
       && (answer.slot === null || SLOTS.includes(answer.slot)) && (answer.day === null || DAY.test(answer.day));
     if (!valid) throw new Error('AI answer is not on the allowed list');
     const { intent, day, slot, language } = answer;
-    return { intent, day, slot, language, costUsd: reply.usage?.cost ?? null };
+    return { intent, day, slot, language, model, costUsd: reply.usage?.cost ?? null };
   }
 
   return {
@@ -87,7 +87,7 @@ export function createLlm({ url, apiKey, model, fetch = globalThis.fetch, now = 
       let failure;
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         try {
-          return await ask(context);
+          return await ask(context, attempt < MAX_ATTEMPTS ? model : fallbackModel);
         } catch (error) {
           failure = error;
         }

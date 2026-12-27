@@ -118,6 +118,7 @@ Open `http://localhost:3000/health` to check it.
 | `EVAL_HOOKS=1` | Turns on the eval endpoints |
 | `CONSOLE_PASSWORD` | Turns on the staff console, with a sign-in |
 | `CONSOLE_OPEN=1` | Opens the staff console to everyone. Use it only for a demo with test data. |
+| `LLM_MODEL`, `LLM_FALLBACK_MODEL` | The AI model, and the second model that reads a message when the first one fails twice |
 | `POLLER=1` and `TMS_API_KEY` | Finds new cases every minute and starts a chat for each one |
 | `REMINDER_MINUTES` | Minutes of silence before the one reminder, 1440 (24 hours) by default |
 | `STAFF_AFTER_MINUTES` | Minutes of silence after the reminder until staff get the case, 1440 by default |
@@ -129,7 +130,7 @@ On its first start, the poller reads the whole list in about 3 minutes. It does 
 
 | Command | What it does | Result |
 |---|---|---|
-| `npm test` | Unit tests, without the network | 121 of 121 |
+| `npm test` | Unit tests, without the network | 122 of 122 |
 | `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
 | `npm run test:hard` | 192 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 192 of 192, first run 173 |
 | `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |
@@ -156,7 +157,7 @@ The customer page is `/chat/{id}`. The random id is its only protection, so do n
 
 ## AI usage log
 
-**In the product:** Claude Haiku 5.5, through RapidRouter, reads customer messages that code cannot read. It returns an intent, a day, a time and a language. It writes no replies and changes nothing in the TMS.
+**In the product:** Claude Haiku 5.5, through RapidRouter, reads customer messages that code cannot read. It returns an intent, a day, a time and a language. It writes no replies and changes nothing in the TMS. If it fails twice, GPT-6 Luna reads the message. If that fails too, code reads STOP, yes, no, addresses and simple days, and the agent asks again about the rest.
 
 **To build it:** we used Claude Code with Claude Opus 5.6. Each commit that it helped with names it as co-author.
 
@@ -178,6 +179,8 @@ What the AI got wrong at first, and how we found it:
 
 ## Known limits
 
+- Both AI models use one gateway, RapidRouter. If it is down, only simple messages work, and staff get the rest.
+- We checked the second AI model with 13 messages, not with all sample chats.
 - Nothing sends the chat link to the customer yet. Staff open it from the console.
 - No native speaker has checked the Hinglish, Hindi and Tamil texts.
 - Staff get no alert when a customer replies after a takeover.

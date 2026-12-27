@@ -28,7 +28,7 @@ The brief expects this flow: TMS events, agent, customer channel, TMS write-back
 ## How a case moves through the system
 
 1. The poller finds a new failed delivery and starts a chat. The first message depends on the failure reason.
-2. The customer answers. Code reads simple answers, such as "yes", an address, or a day. For other messages, the AI returns one intent from a fixed list, a day and a time.
+2. The customer answers. Code reads simple answers, such as "yes", an address, or a day. For other messages, the AI returns one intent from a fixed list, a day and a time. If the first AI model fails twice, a second model reads the message.
 3. The rules check the details: the date window, no Sunday, the pincode, and the number of changes.
 4. The agent repeats the details. After a yes, it saves the change in the TMS and tells the customer.
 5. If a person must act, the case waits in the console and the agent is silent.
