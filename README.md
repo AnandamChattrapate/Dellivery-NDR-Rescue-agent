@@ -10,6 +10,31 @@ NDR means "non-delivery report": one failed delivery.
 | Staff console, with a password | <https://ndr.rigora.in/console> |
 | Eval endpoints | `https://ndr.rigora.in/api/eval/conversations`, see [API](#api) |
 
+## Test logins
+
+| Page | Sign-in |
+|---|---|
+| [Staff console](https://ndr.rigora.in/console) | Any name, and the shared password. The password is not in this public repository. The team gives it to the judges. |
+| Customer chat page | None. Open a case in the console, then select **Customer page**. |
+| Eval endpoints | None. Send your own TMS sandbox key in the request. |
+
+## Feature status
+
+| | Feature | Status |
+|---|---|---|
+| M1 | [Discovery note](docs/discovery.md) | Done |
+| M2 | TMS client: retries, request limit, pages, and one save for each change | Done |
+| M3 | Chat for each failure reason in four languages, with a confirmation, one reminder, and a polite close | Done |
+| M4 | Result saved in the TMS, and a timeline for each parcel | Done |
+| M5 | Staff console: live list, filters, chat, takeover and metrics | Done |
+| M6 | Hidden personal data, no promises, STOP | Done |
+| G1 | Test with the 300 sample chats, and the cost in rupees | Done: 300 of 300 |
+| G2 | Settings for each brand | Not built |
+| Bonus | Pincode check | Done |
+| Bonus | Replies in Tamil and Hindi script | Done, not checked by a native speaker |
+| Bonus | Outbound voice call | Not built |
+| Extra | Translation of Hindi and Tamil chats for staff | Done |
+
 ## What the agent does
 
 | Reason for the failure | What the agent asks | What it can save in the TMS |
@@ -72,7 +97,7 @@ Open a case to see every event of the parcel. **Take over** stops the agent, and
 
 The metrics are contacted, replied, resolved, rescued, returned, opted out, median time to resolve, and AI cost for each rescued parcel. "Rescued" means that a new slot, address or online payment is saved in the TMS. It does not mean that the parcel was delivered.
 
-## Run it
+## Setup
 
 You need Node.js 22.13 or later. There is nothing to install.
 
@@ -80,7 +105,7 @@ You need Node.js 22.13 or later. There is nothing to install.
 cp .env.example .env
 ```
 
-Add `LLM_API_KEY` to `.env`. Then start the service:
+[`.env.example`](.env.example) lists each setting, without any secret. Add your own `LLM_API_KEY` to `.env`. Then start the service:
 
 ```bash
 npm start
@@ -127,25 +152,25 @@ A reply comes after the TMS has saved the change. If it takes more than 25 secon
 
 The customer page is `/chat/{id}`. The random id is its only protection, so do not share the link.
 
-## The code
+## AI usage log
 
-| File | Job |
-|---|---|
-| `src/index.js` | Starts and connects all parts |
-| `src/server.js` | Web pages and API |
-| `src/agent.js` | The rules of the chat |
-| `src/text.js` | Reads simple messages and addresses, finds STOP, and hides words from the AI |
-| `src/llm.js` | Asks the AI what the customer wants |
-| `src/replies.js` | All replies, in four languages |
-| `src/dates.js` | Delivery days and slots |
-| `src/tms.js`, `src/writes.js` | TMS calls with retries, the request limit, and one key for each change |
-| `src/poller.js` | Finds new failed deliveries |
-| `src/console.js`, `src/console.html` | Staff console |
-| `src/chat.html` | Customer page |
-| `src/store.js` | SQLite database |
-| `src/settings.js` | Limits and times |
+**In the product:** Claude Haiku 5.5, through RapidRouter, reads customer messages that code cannot read. It returns an intent, a day, a time and a language. It writes no replies and changes nothing in the TMS.
 
-![Five tables: conversations, events, writes, seen_cases and poller.](docs/diagrams/database.svg)
+**To build it:** we used Claude Code with Claude Opus 5.6. Each commit that it helped with names it as co-author.
+
+| Date | What the AI did | What a person did |
+|---|---|---|
+| 25 Dec 2026 | Read the brief, tested the TMS sandbox, and wrote the discovery note, the plan and the TMS client | Chose the AI model and the open rules |
+| 26 Dec | Wrote the agent, tests, chat page, poller and console, and put the service on the server | Decided STOP, landmark, privacy, booking and city rules. Entered all keys and passwords. Approved each push and deployment. |
+| 26 Dec | Wrote the hard chats and fixed what they found | Asked for harder tests, clearer colors, and the reason for each handover |
+| 27 Dec | Wrote the README, the diagrams, the architecture document, the translation, and the offer of help | Asked for the translation, and questioned why staff got a case at the first request for a person |
+
+What the AI got wrong at first, and how we found it:
+
+- 56 of the 300 sample chats and 18 of the first 160 hard chats failed on the first run.
+- The agent did not read "do not contact me" in Hindi and Tamil as STOP. A hard chat found it.
+- The privacy filter hid the Tamil word for "manager", so a customer could not reach a person. A hard chat found it.
+- Staff got silent customers after 30 minutes, which was too early. A person found it.
 
 ## Known limits
 
@@ -157,6 +182,7 @@ The customer page is `/chat/{id}`. The random id is its only protection, so do n
 
 ## More documents
 
+- [Architecture](ARCHITECTURE.md): the diagram, the data model, the trade-offs, and the code
 - [Discovery note](docs/discovery.md): users, process, metrics, scope and risks
 - [Decisions](docs/decisions.md): each decision, and each assumption
 - [Plan](docs/agent-plan.md): what we built, in which order
