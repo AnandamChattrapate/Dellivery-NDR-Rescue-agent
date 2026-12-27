@@ -238,7 +238,7 @@ All questions were answered on 26 Dec 2026. The full list is in `decisions.md`.
 | 5 | Booking limit | One booking and three changes. The fourth change goes to staff. |
 | 6 | An unrelated reply after an address request | The AI gets it only if every word is on the common-word list |
 | 7 | An address that code does not recognise | In every message, hide each word that is not on the common-word list |
-| 8 | A new address and a new date in one chat | Handle both. Book a date only if the customer asks for one. |
+| 8 | A new address and a new date in one chat | Handle both. After an address is saved without a date, the agent asks for one. |
 | 9 | A move to another city | Save nothing and send the case to staff |
 
 ## 13. Issues found, and the fix for each one

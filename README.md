@@ -41,7 +41,7 @@ NDR means "non-delivery report": one failed delivery.
 |---|---|---|
 | Customer not reachable | Which day and time? | A new delivery slot |
 | Customer wants a later delivery | Which day and time? | A new delivery slot |
-| Wrong address | House, landmark and pincode? | A new address, after a pincode check |
+| Wrong address | House, landmark and pincode? Then, which day and time? | A new address, after a pincode check, and a new delivery slot |
 | No cash ready | Pay online, or a new day with cash? | Online payment, or a new slot |
 | Customer refused | Do you still want the order? | A new slot, or a return to the seller |
 
@@ -120,7 +120,7 @@ Open `http://localhost:3000/health` to check it.
 | `CONSOLE_OPEN=1` | Opens the staff console to everyone. Use it only for a demo with test data. |
 | `POLLER=1` and `TMS_API_KEY` | Finds new cases every minute and starts a chat for each one |
 | `RETURN_AFTER_HOURS` | Hours from the failure until the parcel can go back, 72 by default |
-| `CITY_CHANGE_TO_STAFF=0` | Lets the agent save an address in another city. By default, staff handle it. |
+| `CITY_CHANGE_TO_STAFF=0` | Lets the agent save an address in another pilot city. By default, staff handle each move. |
 
 On its first start, the poller reads the whole list in about 3 minutes. It does not message cases that failed more than 30 minutes before. To put the service on a server, see the [deployment guide](docs/deployment.md).
 
@@ -128,12 +128,12 @@ On its first start, the poller reads the whole list in about 3 minutes. It does 
 
 | Command | What it does | Result |
 |---|---|---|
-| `npm test` | Unit tests, without the network | 117 of 117 |
+| `npm test` | Unit tests, without the network | 120 of 120 |
 | `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
-| `npm run test:hard` | 180 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 180 of 180, first run 161 |
+| `npm run test:hard` | 188 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 188 of 188, first run 169 |
 | `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |
 
-These are the results of 27 December 2026, and of 26 December for the sandbox test. We fixed the agent with the sample chats and the hard chats. For new difficult messages, expect a result near the first run of the hard chats, 89%.
+These are the results of 27 December 2026, and of 26 December for the sandbox test. We fixed the agent with the sample chats and the hard chats. For new difficult messages, expect a result near the first run of the hard chats, 90%.
 
 The last three commands use AI credit. Run one at a time, because the AI key allows 60 requests a minute. The sandbox test needs `TMS_API_KEY`, and the service needs `EVAL_HOOKS=1`.
 
@@ -171,6 +171,7 @@ What the AI got wrong at first, and how we found it:
 - 56 of the 300 sample chats and 18 of the first 160 hard chats failed on the first run.
 - The agent did not read "do not contact me" in Hindi and Tamil as STOP. A hard chat found it.
 - The privacy filter hid the Tamil word for "manager", so a customer could not reach a person. A hard chat found it.
+- After it saved an address, the agent did not ask for the delivery day. A person found it.
 - Staff got silent customers after 30 minutes, which was too early. A person found it.
 
 ## Known limits

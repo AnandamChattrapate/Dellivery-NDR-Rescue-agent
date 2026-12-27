@@ -66,8 +66,22 @@ test('address issue: refuses a bad pincode, then saves the address with no slot'
   assert.deepEqual(c.writes, []);
   await c.say('yes');
   assert.deepEqual(c.writes, [['address', SAVED]]);
-  assert.deepEqual(c.reasons(), ['address_fixed_no_slot']);
   assert.deepEqual(c.seen, [], 'the AI must not see an address message');
+});
+
+test('after an address is saved, the agent asks for the day and books it', async () => {
+  const c = await chat({ reason: 'ADDRESS_ISSUE', ai: { 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say(ADDRESS);
+  assert.match(await c.say('yes'), /We saved your new address\. Which day and time suit you/);
+  assert.deepEqual([c.status(), c.reasons(), c.writes], ['active', [], [['address', SAVED]]]);
+  await c.say('tomorrow evening');
+  assert.match(await c.say('yes'), /booked for Saturday/);
+  assert.deepEqual(c.writes, [['address', SAVED], ['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
+  assert.deepEqual([c.status(), c.reasons()], ['resolved', []]);
+  // A later address change keeps the booking, so there is no new question.
+  await c.say(ADDRESS.replace('Flat 7', 'Flat 8'));
+  assert.equal(await c.say('yes'), 'Done. We saved your new address.');
+  assert.equal(c.status(), 'resolved');
 });
 
 test('a missing landmark is asked for once, then the address is saved without it', async () => {
@@ -370,6 +384,26 @@ test('a first request for a person gets an offer of help, and the agent can then
   assert.deepEqual(c.writes, [['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
   await c.say('can I talk to a person'); // no question is open, so there is nothing to offer
   assert.deepEqual(c.reasons(), ['human']);
+});
+
+test('a request for a person can name a day: first the agent confirms it, the second time staff get the case', async () => {
+  const c = await chat({ ai: { 'a person, tomorrow evening': { intent: 'human', day: 'tomorrow', slot: 'evening' } } });
+  assert.match(await c.say('a person, tomorrow evening'), /We can help.*26 December, evening\. Is this correct\?/);
+  await c.say('a person, tomorrow evening');
+  assert.deepEqual([c.status(), c.reasons(), c.writes], ['staff', ['human'], []]);
+});
+
+test('without the city rule, the address gets the city of its pincode', async () => {
+  const move = async (city, old, pincode) => {
+    const c = await chat({ reason: 'ADDRESS_ISSUE', env: { CITY_CHANGE_TO_STAFF: '0' }, ndr: { address: { line1: '1, Old Road', city, pincode: old } } });
+    await c.say(ADDRESS.replace('400001', pincode));
+    await c.say('yes');
+    return c.writes[0]?.[1].city ?? c.reasons()[0];
+  };
+  assert.equal(await move('Patna', '800055', '400013'), 'Mumbai');
+  assert.equal(await move('Mumbai', '400013', '560038'), 'Bengaluru');
+  assert.equal(await move('Mumbai', '400013', '401107'), 'Mumbai'); // the same region
+  assert.equal(await move('Mumbai', '400013', '700001'), 'city_change'); // we do not know this city, so staff handle it
 });
 
 test('a second request for a person goes to staff, also after other messages', async () => {

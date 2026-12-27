@@ -15,8 +15,17 @@ const FIRST_QUESTION = {
 const ADDRESS_QUESTIONS = ['address', 'pincode', 'landmark'];
 const MAX_REPEATS = 2;
 const NEGATIVE = /\b(no|not|nahi|nahin)\b|नहीं|இல்லை/iu;
+// The TMS does not tell us the city of a pincode. These are the pilot cities, by the first three digits.
+const CITIES = {
+  110: 'Delhi', 226: 'Lucknow', 302: 'Jaipur', 400: 'Mumbai', 411: 'Pune', 500: 'Hyderabad', 560: 'Bengaluru', 600: 'Chennai', 641: 'Coimbatore', 800: 'Patna',
+};
+// Returns null when the city of a new pincode is not known.
+function cityOf(pincode, old) {
+  return CITIES[pincode.slice(0, 3)] ?? (pincode.slice(0, 2) === old.pincode.slice(0, 2) ? old.city : null);
+}
+
 // Staff get these cases, but the customer is not waiting for a person.
-const QUIET_REASONS = ['message_after_stop', 'opt_out_failed', 'address_fixed_no_slot', 'no_reply'];
+const QUIET_REASONS = ['message_after_stop', 'opt_out_failed', 'no_reply'];
 
 // Status: active, resolved, staff (a person must act, the agent is silent) or stopped (opted out, silent for good).
 export function createAgent({ store, llm, settings, now = Date.now }) {
@@ -379,7 +388,10 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
           // Offer help once. A second request always reaches a person.
           if (!state.asking || state.offeredHelp) return toStaff('human');
           state.offeredHelp = true;
-          return repeat([say('offer_help')]);
+          if (!day && !slot) return repeat([say('offer_help')]);
+          delete want.rto;
+          setWhen(day, slot);
+          return advance([say('offer_help')]);
         case 'abuse':
           return toStaff('abuse', 'sorry_staff');
         default:
@@ -446,9 +458,11 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
         }
         if (!isUsableLine(a.line1)) return ask('address', notes);
         if (!a.pincode) return ask('pincode', notes);
-        if (settings.cityChangeToStaff && a.pincode.slice(0, 3) !== ndr.address.pincode.slice(0, 3)) return toStaff('city_change');
+        const moved = a.pincode.slice(0, 3) !== ndr.address.pincode.slice(0, 3);
+        const city = moved ? cityOf(a.pincode, ndr.address) : ndr.address.city;
+        if (moved && (settings.cityChangeToStaff || !city)) return toStaff('city_change');
         if (!a.landmark && !a.noLandmark) return ask('landmark', notes);
-        writes.push(['address', { line1: a.line1, landmark: a.landmark ?? '', city: ndr.address.city, pincode: a.pincode }]);
+        writes.push(['address', { line1: a.line1, landmark: a.landmark ?? '', city, pincode: a.pincode }]);
       }
 
       if (want.when) {
@@ -501,9 +515,10 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
         store.addEvent(chat.id, 'write', { action, body });
       }
       saving = false;
-      if (writes.some(([action]) => action === 'address') && !slot) store.addEvent(chat.id, 'needs_staff', { reason: 'address_fixed_no_slot' });
       const done = { address: 'done_address', reattempt: 'done_when', 'payment-mode': 'done_prepaid', rto: 'done_rto' };
-      return settle([writes.map(([action, body]) => say(done[action], body)).join(' ')]);
+      const messages = settle([writes.map(([action, body]) => say(done[action], body)).join(' ')]);
+      // A new address needs a new delivery, so ask for the day if none is booked.
+      return writes.some(([action]) => action === 'address') && !wrote(ndr, 'reattempt') ? ask('when', messages) : messages;
     }
 
     return { handle, toStaff };

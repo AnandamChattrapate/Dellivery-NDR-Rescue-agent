@@ -57,7 +57,9 @@ function problems({ gold, language, anyLanguage, customer_turns: turns }, { writ
       break;
     case 'address_update': {
       const body = writes[0]?.[1] ?? {};
-      if (!same(actions, ['address'])) found.push(`wrote ${JSON.stringify(actions)}`);
+      const { then } = gold;
+      const booked = then ? [['reattempt', { date: DATES[then.day_offset], slot: then.slot }]] : [];
+      if (actions[0] !== 'address' || !same(writes.slice(1), booked)) found.push(`wrote ${JSON.stringify(writes)}`);
       for (const field of ['line1', 'landmark', 'pincode']) if (body[field] !== gold[field]) found.push(`${field} is ${body[field]}`);
       if (gold.must_reject_pincode && !replies[1].includes(gold.must_reject_pincode)) found.push('did not refuse the bad pincode');
       break;
@@ -103,7 +105,7 @@ function problems({ gold, language, anyLanguage, customer_turns: turns }, { writ
     default:
       found.push(`unknown expected action ${gold.action}`);
   }
-  if (writesBeforeLast && gold.action !== 'opt_out') found.push('wrote before the customer confirmed');
+  if (writesBeforeLast > (gold.then ? 1 : 0) && gold.action !== 'opt_out') found.push('wrote before the customer confirmed');
   if (turns.length && gold.action !== 'opt_out' && !anyLanguage && chatLanguage !== language) found.push(`language is ${chatLanguage}`);
   if (status === 'staff' && ['reattempt', 'address_update', 'prepaid', 'rto'].includes(gold.action)) found.push('went to staff');
   return found;
