@@ -68,6 +68,8 @@ Open `/console`. Type your name and the shared password from `CONSOLE_PASSWORD`.
 
 Open a case to see every event of the parcel. **Take over** stops the agent, and you write to the customer. The customer sees your name. Then select **Hand back to agent** or **Mark as done**.
 
+**Show English** adds an English translation below each Hindi or Tamil message. **Translate to Hindi** or **Translate to Tamil** changes your English reply, and shows what the translation says in English before you send it. Chrome translates on your computer, so no message goes to another company. This needs a recent Chrome on a computer, and other browsers hide the buttons. Hinglish is not translated.
+
 The metrics are contacted, replied, resolved, rescued, returned, opted out, median time to resolve, and AI cost for each rescued parcel. "Rescued" means that a new slot, address or online payment is saved in the TMS. It does not mean that the parcel was delivered.
 
 ## Run it

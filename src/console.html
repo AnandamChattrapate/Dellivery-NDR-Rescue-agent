@@ -58,11 +58,14 @@
   #timeline .staff { background: #dfe9fe; border-color: #c5d6fb; }
   #timeline .note { align-self: center; max-width: 90%; background: none; border: 0; padding: 0; font-size: 13px; color: var(--muted); text-align: center; }
   #timeline .alert { color: var(--wait); font-weight: 600; background: #fff0d1; padding: 4px 12px; }
+  .english { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid #c3c9d3; color: #434b59; }
   time { font-size: 13px; color: var(--muted); display: block; }
   .note time { display: inline; color: inherit; }
   .row time { flex: none; }
   #reply { display: flex; gap: 8px; padding: 12px 24px; background: #fff; border-top: 1px solid var(--line); }
   #reply textarea { flex: 1; resize: none; }
+  #check { margin: 0; padding: 10px 24px 0; background: #fff; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  #check:not([hidden]) + #reply { border-top: 0; }
   #error { color: #a11; margin: 0; padding: 0 24px; }
   #empty { margin: auto; padding: 24px; color: var(--muted); }
   :focus-visible { outline: 3px solid #1a73e8; outline-offset: -2px; }
@@ -71,6 +74,8 @@
     .columns { grid-template-columns: minmax(0, 1fr); }
     aside { border-right: 0; }
     #chats { max-height: 45dvh; }
+    #reply { flex-wrap: wrap; }
+    #reply textarea { flex-basis: 100%; }
   }
 </style>
 </head>
@@ -120,14 +125,17 @@
         <button id="take_over" class="primary">Take over</button>
         <button id="hand_back">Hand back to agent</button>
         <button id="close">Mark as done</button>
+        <button id="english" aria-pressed="false" hidden>Show English</button>
         <a id="link" target="_blank" rel="noopener">Customer page</a>
       </div>
       <p id="help" class="small"></p>
     </section>
     <ol id="timeline" hidden aria-label="Timeline" tabindex="0"></ol>
     <p id="error" role="alert"></p>
+    <p id="check" class="small" role="status" hidden></p>
     <form id="reply" hidden>
       <textarea id="text" rows="2" maxlength="2000" aria-label="Message to the customer" placeholder="Message to the customer. Do not promise refunds or discounts." required></textarea>
+      <button type="button" id="translate" hidden></button>
       <button class="primary">Send</button>
     </form>
   </main>
@@ -195,7 +203,7 @@
         make('div', { className: 'row small' }, make('span', { textContent: `${c.brand}, ${c.awb}` }), clock(list ? c.waitingSince : c.lastAt)));
       button.dataset.id = c.id;
       if (c.id === selected) button.setAttribute('aria-current', 'true');
-      button.onclick = () => { selected = c.id; location.hash = c.id; $('text').value = ''; $('error').textContent = ''; refresh(); };
+      button.onclick = () => { selected = c.id; location.hash = c.id; $('text').value = ''; $('check').hidden = true; $('error').textContent = ''; refresh(); };
       return make('li', {}, button);
     }));
     if (!chats.length) $('chats').append(make('li', { id: 'none', textContent: NONE[list] }));
@@ -207,7 +215,9 @@
       const who = type === 'staff' ? data.by : type === 'agent' ? 'Agent' : 'Customer';
       const when = clock(at);
       when.prepend(`${who}, `);
-      return make('li', { className: type, textContent: data.text }, when);
+      const item = make('li', { className: type, textContent: data.text }, when);
+      item.dataset.text = data.text;
+      return item;
     }
     const text = {
       ai: () => `AI read this as: ${[data.intent, data.day, data.slot].filter(Boolean).join(', ')}`,
@@ -233,7 +243,57 @@
     const { reason } = own[handover].data;
     const message = own.slice(0, handover).findLast((e) => e.type === 'customer');
     $('why_reason').textContent = `${WHY[reason] ?? reason}.`.replace('..', '.');
+    $('why_message').dataset.text = message?.data.text ?? '';
     $('why_message').textContent = message ? `Last customer message: “${message.data.text}”` : 'The customer did not write a message.';
+  }
+
+  // Chrome translates on the staff computer, so no message goes to another company.
+  // Hinglish has no language of its own there, so only Hindi and Tamil script are translated.
+  const FOREIGN = { hi: 'Hindi', ta: 'Tamil' };
+  const scriptOf = (text) => (/\p{Script=Devanagari}/u.test(text) ? 'hi' : /\p{Script=Tamil}/u.test(text) ? 'ta' : null);
+  const translators = {};
+  const translations = new Map();
+  let english = false;
+
+  async function translate(text, sourceLanguage, targetLanguage) {
+    const pair = `${sourceLanguage}-${targetLanguage}`;
+    const key = `${pair} ${text}`;
+    if (!translations.has(key)) {
+      translators[pair] ??= Translator.create({ sourceLanguage, targetLanguage });
+      try { translations.set(key, await (await translators[pair]).translate(text)); } catch (error) {
+        delete translators[pair];
+        throw new Error(`Could not translate: ${error.message}`);
+      }
+    }
+    return translations.get(key);
+  }
+
+  // Adds the English text below each Hindi or Tamil message. The original always stays.
+  async function showEnglish() {
+    for (const element of english ? document.querySelectorAll('main [data-text]') : []) {
+      const { text } = element.dataset;
+      if (!scriptOf(text)) continue;
+      const result = await translate(text, scriptOf(text), 'en');
+      if (english && element.dataset.text === text && !element.querySelector('.english')) {
+        const timeline = $('timeline');
+        const atEnd = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 40;
+        element.insertBefore(make('span', { className: 'english', lang: 'en', textContent: result }), element.querySelector('time'));
+        if (atEnd) timeline.scrollTop = timeline.scrollHeight;
+      }
+    }
+  }
+
+  function setEnglish(on) {
+    english = on;
+    $('english').setAttribute('aria-pressed', on);
+    $('english').textContent = on ? 'Hide English' : 'Show English';
+    if (!on) document.querySelectorAll('.english').forEach((e) => e.remove());
+  }
+
+  function translationFailed(error) {
+    setEnglish(false);
+    $('error').textContent = error.message;
+    $('error').dataset.from = 'action';
   }
 
   function showChat(c) {
@@ -256,11 +316,19 @@
       : c.status === 'stopped' ? 'There is no Take over here. The customer wrote STOP, so nobody can message them, not even staff. Read the message, then select Mark as done.'
         : 'Take over: the agent stops, and you answer the customer. Mark as done: you close the case.';
     $('link').href = `/chat/${c.id}`;
+    const canTranslate = 'Translator' in self;
+    $('english').hidden = !canTranslate || !c.timeline.some((e) => scriptOf(e.data.text ?? ''));
+    $('translate').hidden = !canTranslate || !FOREIGN[c.language];
+    $('translate').textContent = `Translate to ${FOREIGN[c.language]}`;
+    $('translate').dataset.to = c.language;
+    if (!taken) $('check').hidden = true;
     const now = JSON.stringify(c.timeline);
-    if (now === drawn) return;
-    drawn = now;
-    $('timeline').replaceChildren(...c.timeline.map(entry));
-    $('timeline').scrollTop = $('timeline').scrollHeight;
+    if (now !== drawn) {
+      drawn = now;
+      $('timeline').replaceChildren(...c.timeline.map(entry));
+      $('timeline').scrollTop = $('timeline').scrollHeight;
+    }
+    showEnglish().catch(translationFailed);
   }
 
   async function refresh() {
@@ -297,7 +365,36 @@
   for (const action of ['take_over', 'hand_back', 'close']) $(action).onclick = () => act({ action });
   $('reply').onsubmit = async (event) => {
     event.preventDefault();
-    if (await act({ action: 'message', text: $('text').value })) $('text').value = '';
+    if (await act({ action: 'message', text: $('text').value })) { $('text').value = ''; $('check').hidden = true; }
+  };
+  $('english').onclick = () => {
+    setEnglish(!english);
+    showEnglish().catch(translationFailed);
+  };
+  $('text').oninput = () => { $('check').hidden = true; };
+  // Puts the translation in the box, and shows what it says in English, so that staff can check it before they send it.
+  $('translate').onclick = async () => {
+    const { to } = $('translate').dataset;
+    const chat = selected;
+    const text = $('text').value.trim();
+    if (!text || scriptOf(text)) return;
+    const controls = $('reply').querySelectorAll('button, textarea');
+    const lock = (on) => controls.forEach((e) => { e.disabled = on; });
+    lock(true);
+    $('check').textContent = 'Translating. The first time, Chrome downloads the language.';
+    $('check').hidden = false;
+    try {
+      const translated = await translate(text, 'en', to);
+      const back = await translate(translated, to, 'en');
+      if (chat === selected) {
+        $('text').value = translated;
+        $('check').textContent = `You wrote: “${text}” The translation says: “${back}” If the meaning is different, write it again in simpler English.`;
+      }
+    } catch (error) {
+      if (chat === selected) $('check').hidden = true;
+      translationFailed(error);
+    }
+    lock(false);
   };
   const tabs = document.querySelectorAll('nav button');
   function openList(name) {
