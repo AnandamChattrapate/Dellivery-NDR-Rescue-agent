@@ -6,7 +6,7 @@ Read this before you change the agent or the TMS client.
 
 | # | Topic | Decision | Status |
 |---|---|---|---|
-| 1 | AI model | Claude Haiku 5.5 through RapidRouter (`anthropic/claude-haiku-5-5`), for now | Decided 25 Dec 2026 |
+| 1 | AI model | Claude Haiku 5.5 through RapidRouter (`anthropic/claude-haiku-5-5`), for now. If it fails twice, GPT-6 Luna (`openai/gpt-6-luna`) reads the message. | Decided 25 Dec 2026. Second model added 27 Dec 2026. |
 | 2 | Wait before the one reminder | 24 hours of silence (`REMINDER_MINUTES`). After 24 more hours, staff get the case (`STAFF_AFTER_MINUTES`). So the customer gets two messages, and staff still have a day before the 3-day limit that we assume. | Changed 27 Dec 2026. Before, the reminder went out 48 hours after the failure, and staff got the case 4 hours later. Ask Ritu for the real deadline. |
 | 3 | Who takes hand-offs at night | The agent still replies at night. A case that needs a person waits in the console for the morning shift. | Decided 25 Dec 2026, as a setting. Confirm with Ritu. |
 | 4 | Book a slot after an address fix or a switch to online payment? | Yes. The agent saves the change first, then asks for the day and books it. The sample conversations end when the change is saved, so they still pass. | Changed 27 Dec 2026. Before, staff booked the slot. |
