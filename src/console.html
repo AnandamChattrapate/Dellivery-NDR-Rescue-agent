@@ -258,11 +258,12 @@
   async function translate(text, sourceLanguage, targetLanguage) {
     const pair = `${sourceLanguage}-${targetLanguage}`;
     const key = `${pair} ${text}`;
-    if (!translations.has(key)) {
-      translators[pair] ??= Translator.create({ sourceLanguage, targetLanguage });
-      try { translations.set(key, await (await translators[pair]).translate(text)); } catch (error) {
-        delete translators[pair];
-        throw new Error(`Could not translate: ${error.message}`);
+    // Chrome can drop a loaded translator, so a failure gets one more try with a new one.
+    for (let attempt = 1; !translations.has(key); attempt += 1) {
+      const loading = translators[pair] ??= Translator.create({ sourceLanguage, targetLanguage });
+      try { translations.set(key, await (await loading).translate(text)); } catch (error) {
+        if (translators[pair] === loading) delete translators[pair];
+        if (attempt === 2) throw new Error(`Could not translate: ${error.message}`);
       }
     }
     return translations.get(key);
@@ -270,7 +271,9 @@
 
   // Adds the English text below each Hindi or Tamil message. The original always stays.
   async function showEnglish() {
-    for (const element of english ? document.querySelectorAll('main [data-text]') : []) {
+    if (!english) return;
+    $('english').textContent = 'Translating…';
+    for (const element of document.querySelectorAll('main [data-text]')) {
       const { text } = element.dataset;
       if (!scriptOf(text)) continue;
       const result = await translate(text, scriptOf(text), 'en');
@@ -281,6 +284,7 @@
         if (atEnd) timeline.scrollTop = timeline.scrollHeight;
       }
     }
+    if (english) $('english').textContent = 'Hide English';
   }
 
   function setEnglish(on) {
