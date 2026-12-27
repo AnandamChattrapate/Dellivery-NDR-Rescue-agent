@@ -1,10 +1,10 @@
-// 188 hard chats, 47 for each language. We wrote them for this test, so no text is from the client or from a real customer.
+// 192 hard chats, 48 for each language. We wrote them for this test, so no text is from the client or from a real customer.
 // "Today" is Monday, 28 December 2026, 10 am. The last day that a customer can book is Thursday.
 //
 // Each row: [topic, failure reason, expected result, ...customer messages]
 // Reason: N not reachable, F later delivery, A address, P no cash, R refused
 // Result: 0m to 3e = booked, days from today with morning, afternoon or evening. ask = asks again, does not guess and saves nothing.
-//         addr|house|landmark|pincode, with +1e if a delivery is booked after it, prepaid, return, stop, staff, angry, discount, offtopic
+//         addr|house|landmark|pincode, prepaid, each with +1e if a delivery is booked after it, return, stop, staff, angry, discount, offtopic
 const CHATS = {
   en: `
 negation N 2m | Not tomorrow, the day after, in the morning | yes
@@ -38,6 +38,7 @@ stop N return | Stop the delivery, I don't want it | yes
 stop N 1m | Stop calling at night! Deliver tomorrow morning | yes
 stop N angry | You people are useless, worst service ever
 pay P prepaid | Can I pay by card instead? | yes
+pay P prepaid+1e | Can I pay by UPI? | yes | tomorrow evening | yes
 pay P 1e | I will have the cash tomorrow evening | yes
 pay P ask | How much do I have to pay?
 refuse R 1m | My brother ordered it, please bring it tomorrow morning | yes
@@ -86,6 +87,7 @@ stop N return | delivery rok do, mujhe nahi chahiye | haan
 stop N 1m | raat ko call mat karo! kal subah bhej do | haan
 stop N angry | bekaar log ho tum, ghatiya service
 pay P prepaid | card se pay kar sakta hoon kya? | haan
+pay P prepaid+1e | UPI se pay kar sakta hoon kya? | haan | kal shaam ko | haan
 pay P 1e | kal shaam tak cash aa jayega | haan
 pay P ask | kitna paisa dena hai?
 refuse R 1m | mere bhai ne mangwaya tha, kal subah le aao | haan
@@ -134,6 +136,7 @@ stop N return | डिलीवरी रोक दो, मुझे नही�
 stop N 1m | रात को कॉल मत करो! कल सुबह भेज दो | हाँ
 stop N angry | बेकार लोग हो तुम, घटिया सर्विस
 pay P prepaid | कार्ड से पेमेंट कर सकता हूँ क्या? | हाँ
+pay P prepaid+1e | ऑनलाइन पेमेंट कर सकता हूँ क्या? | हाँ | कल शाम को | हाँ
 pay P 1e | कल शाम तक पैसे आ जाएँगे | हाँ
 pay P ask | कितना पैसा देना है?
 refuse R 1m | मेरे भाई ने मंगाया था, कल सुबह ले आओ | हाँ
@@ -182,6 +185,7 @@ stop N return | டெலிவரியை நிறுத்துங்கள
 stop N 1m | இரவில் கால் பண்ணாதீங்க! நாளை காலை அனுப்புங்கள் | ஆம்
 stop N angry | நீங்கள் எல்லாம் மோசம், மிக மோசமான சேவை
 pay P prepaid | கார்டில் பணம் செலுத்தலாமா? | ஆம்
+pay P prepaid+1e | ஆன்லைனில் பணம் செலுத்தலாமா? | ஆம் | நாளை மாலை | ஆம்
 pay P 1e | நாளை மாலை பணம் தயாராக இருக்கும் | ஆம்
 pay P ask | எவ்வளவு பணம் தர வேண்டும்?
 refuse R 1m | என் தம்பி ஆர்டர் செய்தான், நாளை காலை கொண்டு வாருங்கள் | ஆம்
@@ -213,7 +217,8 @@ function goldOf(result) {
     const [pincode, then] = end.split('+');
     return { action: 'address_update', line1, landmark, pincode, then: then && goldOf(then) };
   }
-  return { action: ACTIONS[result] ?? result };
+  const [action, then] = result.split('+');
+  return { action: ACTIONS[action] ?? action, then: then && goldOf(then) };
 }
 
 export const samples = Object.entries(CHATS).flatMap(([language, text]) => text.trim().split('\n').map((line, i) => {

@@ -125,6 +125,26 @@ test('cash not ready: switches to online payment after yes', async () => {
   assert.equal(c.writes.length, 1);
 });
 
+test('after a switch to online payment, the agent asks for the day and books it', async () => {
+  const c = await chat({ reason: 'COD_NOT_READY', ai: { 'can I pay online?': { intent: 'pay_online' }, 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('can I pay online?');
+  assert.match(await c.say('yes'), /payment link.*Which day and time suit you/);
+  assert.deepEqual([c.status(), c.writes], ['active', [['payment-mode', { mode: 'prepaid' }]]]);
+  await c.say('tomorrow evening');
+  assert.match(await c.say('yes'), /booked for Saturday/);
+  assert.deepEqual(c.writes, [['payment-mode', { mode: 'prepaid' }], ['reattempt', { date: '2026-12-26', slot: 'evening' }]]);
+  assert.equal(c.status(), 'resolved');
+});
+
+test('a switch to online payment after a booking keeps the booking, with no new question', async () => {
+  const c = await chat({ ai: { 'can I pay online?': { intent: 'pay_online' }, 'tomorrow evening': book('tomorrow', 'evening') } });
+  await c.say('tomorrow evening');
+  await c.say('yes');
+  await c.say('can I pay online?');
+  assert.doesNotMatch(await c.say('yes'), /Which day/);
+  assert.equal(c.status(), 'resolved');
+});
+
 test('refused: confirms once, then returns the parcel', async () => {
   const c = await chat({ reason: 'CUSTOMER_REFUSED', ai: { 'I never ordered this': { intent: 'refuse' } } });
   assert.match(await c.say('I never ordered this'), /return the parcel.*Is this correct/);

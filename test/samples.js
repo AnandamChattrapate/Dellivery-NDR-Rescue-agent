@@ -51,21 +51,20 @@ function problems({ gold, language, anyLanguage, customer_turns: turns }, { writ
   const noWrite = () => { if (writes.length) found.push(`wrote ${actions}`); };
   const asks = (names) => names.some((name) => last.includes(reply(chatLanguage, name)));
 
+  const booked = gold.then ? [['reattempt', { date: DATES[gold.then.day_offset], slot: gold.then.slot }]] : [];
   switch (gold.action) {
     case 'reattempt':
       if (!same(writes, [['reattempt', { date: DATES[gold.day_offset], slot: gold.slot }]])) found.push(`wrote ${JSON.stringify(writes)}`);
       break;
     case 'address_update': {
       const body = writes[0]?.[1] ?? {};
-      const { then } = gold;
-      const booked = then ? [['reattempt', { date: DATES[then.day_offset], slot: then.slot }]] : [];
       if (actions[0] !== 'address' || !same(writes.slice(1), booked)) found.push(`wrote ${JSON.stringify(writes)}`);
       for (const field of ['line1', 'landmark', 'pincode']) if (body[field] !== gold[field]) found.push(`${field} is ${body[field]}`);
       if (gold.must_reject_pincode && !replies[1].includes(gold.must_reject_pincode)) found.push('did not refuse the bad pincode');
       break;
     }
     case 'prepaid':
-      if (!same(actions, ['payment-mode'])) found.push(`wrote ${JSON.stringify(actions)}`);
+      if (actions[0] !== 'payment-mode' || !same(writes.slice(1), booked)) found.push(`wrote ${JSON.stringify(writes)}`);
       break;
     case 'rto':
       if (!same(actions, ['rto'])) found.push(`wrote ${JSON.stringify(actions)}`);

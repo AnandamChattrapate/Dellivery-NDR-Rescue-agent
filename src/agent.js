@@ -517,8 +517,8 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
       saving = false;
       const done = { address: 'done_address', reattempt: 'done_when', 'payment-mode': 'done_prepaid', rto: 'done_rto' };
       const messages = settle([writes.map(([action, body]) => say(done[action], body)).join(' ')]);
-      // A new address needs a new delivery, so ask for the day if none is booked.
-      return writes.some(([action]) => action === 'address') && !wrote(ndr, 'reattempt') ? ask('when', messages) : messages;
+      // The parcel still needs a new delivery, so ask for the day if none is booked. A return needs none.
+      return wrote(ndr, 'reattempt') || wrote(ndr, 'rto') ? messages : ask('when', messages);
     }
 
     return { handle, toStaff };

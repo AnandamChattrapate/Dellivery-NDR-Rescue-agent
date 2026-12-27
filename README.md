@@ -42,7 +42,7 @@ NDR means "non-delivery report": one failed delivery.
 | Customer not reachable | Which day and time? | A new delivery slot |
 | Customer wants a later delivery | Which day and time? | A new delivery slot |
 | Wrong address | House, landmark and pincode? Then, which day and time? | A new address, after a pincode check, and a new delivery slot |
-| No cash ready | Pay online, or a new day with cash? | Online payment, or a new slot |
+| No cash ready | Pay online, or a new day with cash? | Online payment and a new slot, or only a new slot |
 | Customer refused | Do you still want the order? | A new slot, or a return to the seller |
 
 The agent always repeats the details and saves them only after the customer says yes. If a message is unclear, it asks again and does not guess.
@@ -128,9 +128,9 @@ On its first start, the poller reads the whole list in about 3 minutes. It does 
 
 | Command | What it does | Result |
 |---|---|---|
-| `npm test` | Unit tests, without the network | 120 of 120 |
+| `npm test` | Unit tests, without the network | 122 of 122 |
 | `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
-| `npm run test:hard` | 188 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 188 of 188, first run 169 |
+| `npm run test:hard` | 192 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 192 of 192, first run 173 |
 | `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |
 
 These are the results of 27 December 2026, and of 26 December for the sandbox test. We fixed the agent with the sample chats and the hard chats. For new difficult messages, expect a result near the first run of the hard chats, 90%.
@@ -171,7 +171,7 @@ What the AI got wrong at first, and how we found it:
 - 56 of the 300 sample chats and 18 of the first 160 hard chats failed on the first run.
 - The agent did not read "do not contact me" in Hindi and Tamil as STOP. A hard chat found it.
 - The privacy filter hid the Tamil word for "manager", so a customer could not reach a person. A hard chat found it.
-- After it saved an address, the agent did not ask for the delivery day. A person found it.
+- After it saved an address or a switch to online payment, the agent did not ask for the delivery day. A person found it.
 - Staff got silent customers after 30 minutes, which was too early. A person found it.
 
 ## Known limits
