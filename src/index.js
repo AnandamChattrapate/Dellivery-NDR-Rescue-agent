@@ -29,6 +29,7 @@ const createTms = (apiKey) => {
 const server = createServer({
   agent, createTms, tmsApiKey: env.TMS_API_KEY, evalHooks: env.EVAL_HOOKS === '1',
   staffConsole: createConsole({ store, agent, usdToInr: settings.usdToInr }), consolePassword: env.CONSOLE_PASSWORD,
+  consoleOpen: env.CONSOLE_OPEN === '1',
 }).listen(port, () => console.log(`Listening on port ${port}`));
 
 // Runs the task every minute, and never twice at the same time.

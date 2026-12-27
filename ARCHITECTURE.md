@@ -23,7 +23,7 @@ The brief expects this flow: TMS events, agent, customer channel, TMS write-back
 | Agent orchestrator | The agent. Its rules are code. |
 | Customer channel | A web chat page for a phone |
 | TMS write-back | Safe save and the TMS client |
-| Ops console | A web page for staff, with a password |
+| Ops console | A web page for staff |
 
 ## How a case moves through the system
 
@@ -74,7 +74,7 @@ All calls with one TMS key share one queue, which holds the limit of 30 requests
 | No promise of a refund or a discount | The AI cannot write to the customer. All replies are fixed texts in `src/replies.js`. |
 | STOP is final | Code finds STOP before the AI runs, so it also works when the AI is down. Then nobody can write to this customer, not even staff. |
 | Errors in the logs contain no personal data | The logs hold only error names and codes |
-| Only staff can open the console | One shared password. Without it, the console does not exist. |
+| Only staff can open the console | One shared password. Our demo turns this off with `CONSOLE_OPEN=1`, because it holds only test data. |
 | Only the customer has the chat link | The link contains a random id. There is no other sign-in. |
 
 One gap remains: an address with only common words, and no pincode, can reach the AI.

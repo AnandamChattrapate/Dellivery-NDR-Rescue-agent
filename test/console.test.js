@@ -11,7 +11,7 @@ import { fakeTms } from './fake-tms.js';
 const PASSWORD = 'test-only';
 const START = Date.parse('2026-12-25T10:00+05:30');
 
-async function serve(t, { password = PASSWORD, reason = 'CUSTOMER_REFUSED' } = {}) {
+async function serve(t, { password = PASSWORD, consoleOpen, reason = 'CUSTOMER_REFUSED' } = {}) {
   const ndr = {
     ndr_id: 'NDR1', awb: 'AWB1', brand: 'Acme', reason_code: reason, attempt_no: 1, payment_mode: 'COD',
     customer: { name: 'Test Person' }, address: { city: 'Mumbai', pincode: '400013' },
@@ -21,7 +21,7 @@ async function serve(t, { password = PASSWORD, reason = 'CUSTOMER_REFUSED' } = {
   const { tms, writes } = fakeTms({ ndr });
   const llm = { classify: async () => ({ intent: 'human', day: null, slot: null, language: 'en', costUsd: 0.001 }) };
   const agent = createAgent({ store, llm, settings: loadSettings({}), now: () => clock.now });
-  const server = createServer({ agent, createTms: () => tms, staffConsole: createConsole({ store, agent, usdToInr: 90 }), consolePassword: password });
+  const server = createServer({ agent, createTms: () => tms, staffConsole: createConsole({ store, agent, usdToInr: 90 }), consolePassword: password, consoleOpen });
   server.listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
@@ -51,6 +51,16 @@ test('the console needs the password, and does not exist without one', async (t)
   const off = await serve(t, { password: '' });
   assert.equal((await off.call('/console'))[0], 404);
   assert.equal((await off.call('/api/console/chats', null, off.auth('')))[0], 404);
+});
+
+test('an open console needs no sign-in, also when a password is set', async (t) => {
+  const c = await serve(t, { consoleOpen: true });
+  const json = { 'Content-Type': 'application/json' };
+  assert.equal((await c.call('/console', null, {}))[0], 200);
+  assert.equal((await c.call('/api/console/chats', null, {}))[0], 200);
+  const [status, chat] = await c.call(`/api/console/chats/${c.id}`, { action: 'take_over' }, json);
+  assert.equal(status, 200);
+  assert.equal(chat.timeline.at(-1).data.by, 'Staff');
 });
 
 test('an action needs JSON, so another website cannot send it', async (t) => {

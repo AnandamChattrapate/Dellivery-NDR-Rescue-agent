@@ -7,14 +7,14 @@ NDR means "non-delivery report": one failed delivery.
 | Live service | Address |
 |---|---|
 | Health check | <https://ndr.rigora.in/health> |
-| Staff console, with a password | <https://ndr.rigora.in/console> |
+| Staff console, open for this demo | <https://ndr.rigora.in/console> |
 | Eval endpoints | `https://ndr.rigora.in/api/eval/conversations`, see [API](#api) |
 
 ## Test logins
 
 | Page | Sign-in |
 |---|---|
-| [Staff console](https://ndr.rigora.in/console) | Any name, and the shared password. The password is not in this public repository. The team gives it to the judges. |
+| [Staff console](https://ndr.rigora.in/console) | None for this demo. It holds only test data from the TMS sandbox. For real use, it asks for a name and a shared password. |
 | Customer chat page | None. Open a case in the console, then select **Customer page**. |
 | Eval endpoints | None. Send your own TMS sandbox key in the request. |
 
@@ -83,7 +83,7 @@ The client gave no deadline for a return. We assume 72 hours after the failure, 
 
 ## Staff console
 
-Open `/console`. Type your name and the shared password from `CONSOLE_PASSWORD`. Without that setting, the console returns 404.
+Open `/console`. With `CONSOLE_OPEN=1`, as in our demo, everyone can use it, and the staff name is "Staff". Otherwise, type your name and the shared password from `CONSOLE_PASSWORD`. Without both settings, the console returns 404.
 
 | Page | What it shows |
 |---|---|
@@ -116,7 +116,8 @@ Open `http://localhost:3000/health` to check it.
 | Setting | Effect |
 |---|---|
 | `EVAL_HOOKS=1` | Turns on the eval endpoints |
-| `CONSOLE_PASSWORD` | Turns on the staff console |
+| `CONSOLE_PASSWORD` | Turns on the staff console, with a sign-in |
+| `CONSOLE_OPEN=1` | Opens the staff console to everyone. Use it only for a demo with test data. |
 | `POLLER=1` and `TMS_API_KEY` | Finds new cases every minute and starts a chat for each one |
 | `RETURN_AFTER_HOURS` | Hours from the failure until the parcel can go back, 72 by default |
 | `CITY_CHANGE_TO_STAFF=0` | Lets the agent save an address in another city. By default, staff handle it. |
@@ -127,7 +128,7 @@ On its first start, the poller reads the whole list in about 3 minutes. It does 
 
 | Command | What it does | Result |
 |---|---|---|
-| `npm test` | Unit tests, without the network | 116 of 116 |
+| `npm test` | Unit tests, without the network | 117 of 117 |
 | `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
 | `npm run test:hard` | 180 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 180 of 180, first run 161 |
 | `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |

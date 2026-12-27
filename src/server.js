@@ -44,9 +44,10 @@ const field = (body, name, max = 200) => {
 };
 
 // `createTms` returns the TMS client for an API key. Without `evalHooks` the eval endpoints return 404.
-// `tmsApiKey` is our own key, for chats that no test started. Without `staffConsole` and its password, the console returns 404.
+// `tmsApiKey` is our own key, for chats that no test started. The console returns 404 without its password.
+// `consoleOpen` lets everyone use the console without a sign-in, for a demo with test data only.
 export function createServer({
-  agent, createTms, tmsApiKey, evalHooks = false, staffConsole, consolePassword, keepAliveMs = KEEP_ALIVE_MS,
+  agent, createTms, tmsApiKey, evalHooks = false, staffConsole, consolePassword, consoleOpen = false, keepAliveMs = KEEP_ALIVE_MS,
 } = {}) {
   // Test keys stay in memory only. After a restart, a test chat uses our own key: the TMS refuses it and staff take over.
   // shortcut: this map only grows; remove old chats if eval hooks stay on for long.
@@ -64,7 +65,7 @@ export function createServer({
       if (!agent.history(chatId)) notFound();
       return reply(chatId, text, chats.get(chatId) ?? createTms(tmsApiKey));
     }
-    if (staffConsole && consolePassword && /^(\/api)?\/console(\/|$)/.test(path)) return consoleRoute(req, path, searchParams);
+    if (staffConsole && (consoleOpen || consolePassword) && /^(\/api)?\/console(\/|$)/.test(path)) return consoleRoute(req, path, searchParams);
     if (evalHooks && req.method === 'POST') {
       if (path === '/api/eval/conversations') return startChat(await readJson(req));
       const id = /^\/api\/eval\/conversations\/([\w-]+)\/messages$/.exec(path)?.[1];
@@ -74,7 +75,7 @@ export function createServer({
   }
 
   async function consoleRoute(req, path, query) {
-    const by = staffName(req.headers.authorization, consolePassword);
+    const by = consoleOpen ? 'Staff' : staffName(req.headers.authorization, consolePassword);
     if (!by) throw new HttpError(401, 'sign in', { 'WWW-Authenticate': 'Basic realm="NDR console", charset="UTF-8"' });
     if (req.method === 'GET' && path === '/console') return CONSOLE_PAGE;
     if (req.method === 'GET' && path === '/api/console/chats') return staffConsole.list(Object.fromEntries(query));

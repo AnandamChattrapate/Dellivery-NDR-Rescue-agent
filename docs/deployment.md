@@ -23,6 +23,10 @@ read -rsp 'Paste the AI key: ' K; echo; printf 'LLM_API_KEY=%s\n' "$K" | install
 
 Then run `systemctl restart ndr-rescue`.
 
+### Open the console for a demo
+
+`CONSOLE_OPEN=1` in `/home/ndr/app/.env` lets everyone use the console without a password. They can read each chat and write to customers. Use it only with sandbox data. To close the console again, set it to 0 and restart the service.
+
 ### Turn on the staff console and the automatic start
 
 Both need a secret. Run this on the VPS. It asks for each one and does not show it.
