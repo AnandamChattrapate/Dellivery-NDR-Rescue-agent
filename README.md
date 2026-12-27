@@ -1,76 +1,162 @@
 # Dellivery NDR Rescue agent
 
-An agent that contacts customers after a failed delivery, fixes the problem in chat, and writes the result to the transport system (TMS).
+When a delivery fails, this agent contacts the customer in a chat, fixes the problem, and saves the result in the transport system (TMS). It works in English, Hinglish, Hindi and Tamil. Staff can follow every chat and take over at any time.
 
-Status: v1. The chat works on the customer chat page and through the eval endpoints, for all five failure reasons, in English, Hinglish, Hindi and Tamil. A silent customer gets one reminder, a day before the parcel can go back. Then the case goes to staff. The service finds new cases in the TMS by itself, and staff follow and take over chats in a console. See the [plan](docs/agent-plan.md) and the [decisions](docs/decisions.md).
+NDR means "non-delivery report": one failed delivery.
 
-## Run
-
-Requires Node 22.13 or later. There are no dependencies to install.
-
-```bash
-cp .env.example .env
-npm start
-```
-
-Check the service at `http://localhost:3000/health`.
-
-## Test
-
-```bash
-npm test
-```
-
-`npm run test:sandbox -- http://localhost:3000` plays 30 customers against a running service with the real AI and the TMS sandbox. It uses AI credit and takes several minutes. Set `EVAL_HOOKS=1` first.
-
-`npm run test:samples -- <pilot pack folder>` plays the client's 300 sample chats with the real AI and a fake TMS. `npm run test:hard` plays 160 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, and anger against STOP. If a message is unclear, the agent must ask and never guess. Run one AI test at a time, because the AI key allows 60 requests a minute.
-
-| Test, 26 Dec 2026 | First run | After fixes |
-|---|---|---|
-| 300 sample chats | 244 (81%) | 300 |
-| 160 hard chats | 142 (89%) | 160 |
-
-We fixed the agent with these chats, so expect a result near the first run of the hard chats for new messages.
-
-## Deploy
-
-See the [deployment guide](docs/deployment.md).
-
-## Customer chat page
-
-Each chat has its own page: `/chat/{conversation_id}`. It works on a phone, shows the whole chat, and shows new messages, such as the reminder, within 5 seconds.
-
-The random id in the link is the only protection, so anyone with the link can read and answer the chat. Do not share it.
-
-Nothing sends the link to the customer yet. Staff can open it from the console.
-
-| Request | Response |
+| Live service | Address |
 |---|---|
-| `GET /api/chat/{id}/messages` | `{"brand","messages":[{"from","text","at"}]}`, with `from` as `agent`, `staff`, `customer` or `notice`. Staff messages also have `by`, the name that the staff member typed at sign-in. |
-| `POST /api/chat/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}`, after the TMS write has finished |
+| Health check | <https://ndr.rigora.in/health> |
+| Staff console, with a password | <https://ndr.rigora.in/console> |
+| Eval endpoints | `https://ndr.rigora.in/api/eval/conversations`, see [API](#api) |
+
+## What the agent does
+
+| Reason for the failure | What the agent asks | What it can save in the TMS |
+|---|---|---|
+| Customer not reachable | Which day and time? | A new delivery slot |
+| Customer wants a later delivery | Which day and time? | A new delivery slot |
+| Wrong address | House, landmark and pincode? | A new address, after a pincode check |
+| No cash ready | Pay online, or a new day with cash? | Online payment, or a new slot |
+| Customer refused | Do you still want the order? | A new slot, or a return to the seller |
+
+The agent always repeats the details and saves them only after the customer says yes. If a message is unclear, it asks again and does not guess.
+
+## How the parts fit together
+
+![The customer, the staff and the test program use one web server. The agent applies the rules, asks the AI only when code cannot read a message, and saves changes to the TMS.](docs/diagrams/system.svg)
+
+- **The AI only reads.** It says what the customer wants. Code decides the next step and picks each reply from fixed texts, so the AI cannot promise a refund or a discount.
+- **One service, no dependencies.** It uses Node.js and its built-in SQLite database.
+
+## What happens to one message
+
+![A message goes through a STOP check, then code or the AI reads it. The rules then ask a question, confirm the details, save the change, or give the case to staff.](docs/diagrams/one-message.svg)
+
+Staff get the case when the customer is angry, asks for a person, or is still not clear after three questions. They also get it after too many booking changes, after a third failed delivery, or when the TMS does not save a change.
+
+## One chat, step by step
+
+![The service finds a new case, the customer names a day and time, and the agent books the delivery after a yes.](docs/diagrams/one-chat.svg)
+
+The TMS sometimes saves a change but loses the answer. The agent stores a key before each change and sends the same key on every retry, so the TMS saves the change once and never books a delivery twice.
+
+## The status of a chat
+
+![A chat is active, resolved, with staff, or stopped. A silent customer gets one reminder, and then staff get the case.](docs/diagrams/chat-status.svg)
+
+- **Silence:** the customer gets one reminder, a day before the parcel can go back. Four hours later, staff get the case. A late reply returns it to the agent, unless a person took it over.
+- **STOP:** the agent confirms once and is then silent for good. Staff cannot write to this customer either.
+
+The client gave no deadline for a return. We assume 72 hours after the failure, as a setting.
+
+## Privacy and safety
+
+- Messages with an address never go to the AI. In other messages, each word that is not on a list of common words is hidden.
+- The agent never returns a parcel because of silence.
+- The TMS key, the AI key and the console password are only in `.env`, which is not in this repository.
 
 ## Staff console
 
-Open `/console` and sign in with your name and the shared password from `CONSOLE_PASSWORD`. Without that variable, the console returns 404.
+Open `/console`. Type your name and the shared password from `CONSOLE_PASSWORD`. Without that setting, the console returns 404.
 
-- **Needs staff:** the first page. It shows only the cases that wait for a person, with the longest wait at the top. Each case shows why the agent gave it to staff, and the last customer message before that.
-- **No reply:** customers who did not answer the one reminder. If one replies, the agent takes the case back, unless a person took it over.
-- **All cases:** every case, the metrics, and the filters. The metrics are contacted, replied, resolved, rescued, returned, opted out, median time to resolve, and AI cost per rescue in rupees (`USD_TO_INR`, 90 by default).
-  Filter by status, reason or language, or search by AWB or brand. Each list shows 200 cases at most.
-- **Chat:** every event of the parcel, also from its other chats.
-- **Take over:** the agent goes silent, and staff write to the customer. Then hand back to the agent, or mark the case as done. After STOP, nobody can write.
+| Page | What it shows |
+|---|---|
+| **Needs staff** | Cases that wait for a person, with the longest wait at the top. Each case shows why the agent gave it to staff. |
+| **No reply** | Customers who did not answer the reminder |
+| **All cases** | Every case, with search, filters and metrics. The list shows 200 cases at most. |
 
-"Rescued" means that a new slot, address or online payment is saved in the TMS. It does not mean that the parcel was delivered.
+Open a case to see every event of the parcel. **Take over** stops the agent, and you write to the customer. The customer sees your name. Then select **Hand back to agent** or **Mark as done**.
 
-## Automatic start of chats
+The metrics are contacted, replied, resolved, rescued, returned, opted out, median time to resolve, and AI cost for each rescued parcel. "Rescued" means that a new slot, address or online payment is saved in the TMS. It does not mean that the parcel was delivered.
 
-Set `POLLER=1` and `TMS_API_KEY`. Every minute the service reads the end of the TMS case list and starts one chat for each new case. Once an hour it reads the whole list. The first read takes about 3 minutes and does not message cases that failed more than 30 minutes ago.
+## Run it
 
-## Eval endpoints
+You need Node.js 22.13 or later. There is nothing to install.
 
-They work only when `EVAL_HOOKS=1`. Otherwise they return 404. If an answer takes more than 25 seconds, the response starts with spaces, so that a proxy does not cut it. It is still valid JSON.
+```bash
+cp .env.example .env
+```
+
+Add `LLM_API_KEY` to `.env`. Then start the service:
+
+```bash
+npm start
+```
+
+Open `http://localhost:3000/health` to check it.
+
+| Setting | Effect |
+|---|---|
+| `EVAL_HOOKS=1` | Turns on the eval endpoints |
+| `CONSOLE_PASSWORD` | Turns on the staff console |
+| `POLLER=1` and `TMS_API_KEY` | Finds new cases every minute and starts a chat for each one |
+| `RETURN_AFTER_HOURS` | Hours from the failure until the parcel can go back, 72 by default |
+| `CITY_CHANGE_TO_STAFF=0` | Lets the agent save an address in another city. By default, staff handle it. |
+
+On its first start, the poller reads the whole list in about 3 minutes. It does not message cases that failed more than 30 minutes before. To put the service on a server, see the [deployment guide](docs/deployment.md).
+
+## Test it
+
+| Command | What it does | Result |
+|---|---|---|
+| `npm test` | Unit tests, without the network | 112 of 112 |
+| `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
+| `npm run test:hard` | 160 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP | 160 of 160, first run 142 |
+| `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |
+
+These are the results of 26 December 2026. We fixed the agent with the sample chats and the hard chats. For new difficult messages, expect a result near the first run of the hard chats, 89%.
+
+The last three commands use AI credit. Run one at a time, because the AI key allows 60 requests a minute. The sandbox test needs `TMS_API_KEY`, and the service needs `EVAL_HOOKS=1`.
+
+The AI cost is about ₹0.02 for each rescued parcel in the sample chats, at ₹90 for a dollar.
+
+## API
 
 | Request | Response |
 |---|---|
 | `POST /api/eval/conversations` with `{"awb","tms_api_key"}` | `{"conversation_id","messages":[{"text"}]}` |
-| `POST /api/eval/conversations/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}`, after the TMS write has finished |
+| `POST /api/eval/conversations/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}` |
+| `GET /api/chat/{id}/messages` | `{"brand","messages":[{"from","text","at"}]}`. `from` is `agent`, `staff`, `customer` or `notice`. Staff messages also have `by`. |
+| `POST /api/chat/{id}/messages` with `{"text"}` | `{"messages":[{"text"}]}` |
+| `GET /health` | `{"status":"ok"}` |
+
+A reply comes after the TMS has saved the change. If it takes more than 25 seconds, the response starts with spaces, so that a proxy does not cut it. It is still valid JSON.
+
+The customer page is `/chat/{id}`. The random id is its only protection, so do not share the link.
+
+## The code
+
+| File | Job |
+|---|---|
+| `src/index.js` | Starts and connects all parts |
+| `src/server.js` | Web pages and API |
+| `src/agent.js` | The rules of the chat |
+| `src/text.js` | Reads simple messages and addresses, finds STOP, and hides words from the AI |
+| `src/llm.js` | Asks the AI what the customer wants |
+| `src/replies.js` | All replies, in four languages |
+| `src/dates.js` | Delivery days and slots |
+| `src/tms.js`, `src/writes.js` | TMS calls with retries, the request limit, and one key for each change |
+| `src/poller.js` | Finds new failed deliveries |
+| `src/console.js`, `src/console.html` | Staff console |
+| `src/chat.html` | Customer page |
+| `src/store.js` | SQLite database |
+| `src/settings.js` | Limits and times |
+
+![Five tables: conversations, events, writes, seen_cases and poller.](docs/diagrams/database.svg)
+
+## Known limits
+
+- Nothing sends the chat link to the customer yet. Staff open it from the console.
+- No native speaker has checked the Hinglish, Hindi and Tamil texts.
+- Staff get no alert when a customer replies after a takeover.
+- The TMS does not show if a parcel was delivered later.
+- After a restart, an open eval chat cannot save to the TMS, because the test key is only in memory.
+
+## More documents
+
+- [Discovery note](docs/discovery.md): users, process, metrics, scope and risks
+- [Decisions](docs/decisions.md): each decision, and each assumption
+- [Plan](docs/agent-plan.md): what we built, in which order
+- [TMS tests](docs/tms-test-plan.md): how the sandbox behaves
+- [Deployment guide](docs/deployment.md)
