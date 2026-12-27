@@ -100,7 +100,7 @@ Each decision and assumption is in the [decisions document](docs/decisions.md).
 - Send the first message through WhatsApp, with the client's approved templates.
 - Use the client's own sign-in for staff.
 - Move to a database server when one copy of the service is not enough. The limit of 30 requests a minute comes first.
-- Agree on the return deadline with the client. We assume 72 hours.
+- Agree on the return deadline with the client. We assume 3 days.
 - Ask native speakers to check the Hinglish, Hindi and Tamil replies.
 - Delete old chats on a schedule, because the database holds addresses.
 

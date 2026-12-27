@@ -132,16 +132,13 @@ export function createAgent({ store, llm, settings, now = Date.now }) {
 
   // True when a silent chat must get its one reminder, or go to staff after it.
   function isDue(id) {
-    const { status, ndr, state } = store.getConversation(id);
+    const { status, state } = store.getConversation(id);
     const lastAt = store.events(id).findLast((e) => e.type === 'customer' || e.type === 'agent')?.at;
     if (status !== 'active' || lastAt === undefined) return false;
-    const silent = now() - lastAt;
-    if (state.reminded) return silent >= settings.staffAfterMinutes * 60_000;
-    const remindAt = Date.parse(ndr.attempted_at) + (settings.returnAfterHours - 24) * 3_600_000;
-    return silent >= settings.reminderMinutes * 60_000 && !(now() < remindAt); // an unknown failure time counts as old
+    return now() - lastAt >= (state.reminded ? settings.staffAfterMinutes : settings.reminderMinutes) * 60_000;
   }
 
-  // Sends the one reminder to each silent chat, a day before the parcel can go back. Then staff get the case.
+  // Sends the one reminder to each silent chat. After more silence, staff get the case.
   // With `tms`, it first checks that the parcel is still a failed delivery. Resolves to the number of chats that changed.
   async function remind(tms) {
     let changed = 0;

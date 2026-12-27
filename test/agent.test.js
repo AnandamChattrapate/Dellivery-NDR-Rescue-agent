@@ -345,6 +345,7 @@ test('two messages that arrive together are handled one at a time', async () => 
 });
 
 const MINUTE = 60_000;
+const DAY = 24 * 60; // in minutes
 async function wait(c, minutes) {
   c.clock.now += minutes * MINUTE;
   const before = c.store.events(c.conversationId).length;
@@ -352,35 +353,26 @@ async function wait(c, minutes) {
   return c.store.events(c.conversationId).slice(before).filter((e) => e.type === 'agent').map((e) => e.data.text);
 }
 
-test('no reply: one reminder after 30 minutes, then staff, and nothing is written', async () => {
+test('no reply: one reminder after 24 hours, staff after 24 more, and nothing is written', async () => {
   const c = await chat();
-  assert.deepEqual(await wait(c, 29), []);
+  assert.deepEqual(await wait(c, DAY - 1), []);
   const [text, ...more] = await wait(c, 1);
   assert.match(text, /reminder about your Acme order.*Which day and time/);
   assert.deepEqual(more, []);
-  assert.deepEqual(await wait(c, 239), []);
+  assert.deepEqual(await wait(c, DAY - 1), []);
   assert.equal(c.status(), 'active');
   assert.deepEqual(await wait(c, 1), []);
   assert.deepEqual([c.status(), c.reasons(), c.writes], ['staff', ['no_reply'], []]);
-  assert.deepEqual(await wait(c, 600), []);
-});
-
-test('a new failure: the one reminder waits until a day before the parcel can go back', async () => {
-  const c = await chat({ ndr: { attempted_at: new Date(Date.parse('2026-12-25T10:00+05:30')).toISOString() } });
-  assert.deepEqual(await wait(c, 48 * 60 - 1), []);
-  assert.equal(c.status(), 'active');
-  assert.match((await wait(c, 1))[0], /may go back to the seller/);
-  await wait(c, 240);
-  assert.deepEqual([c.status(), c.reasons()], ['staff', ['no_reply']]);
+  assert.deepEqual(await wait(c, 3 * DAY), []);
 });
 
 test('no reminder and no handover when the TMS shows that the parcel is no longer a failed delivery', async () => {
   const c = await chat({ shipment: { status: 'DELIVERED' } });
-  assert.deepEqual(await wait(c, 30), []);
+  assert.deepEqual(await wait(c, DAY), []);
   assert.deepEqual([c.status(), c.reasons()], ['resolved', []]);
   const stopped = await chat();
   stopped.tms.getShipment = async () => ({ status: 'NDR', opted_out: true });
-  assert.deepEqual(await wait(stopped, 30), []);
+  assert.deepEqual(await wait(stopped, DAY), []);
   assert.equal(stopped.status(), 'stopped');
 });
 
@@ -388,7 +380,7 @@ test('the reminder waits when the TMS does not answer, and does not stop the oth
   const c = await chat();
   const { getShipment } = c.tms;
   c.tms.getShipment = async () => { throw new TmsError('down', { status: 500, retryable: true }); };
-  await assert.rejects(wait(c, 30), { name: 'TmsError' });
+  await assert.rejects(wait(c, DAY), { name: 'TmsError' });
   assert.equal(c.status(), 'active');
   c.tms.getShipment = getShipment;
   assert.equal((await wait(c, 1)).length, 1);
@@ -455,7 +447,7 @@ test('after staff hand back a case, the next request for a person goes to staff'
 });
 
 test('a late reply returns the case to the agent, but not after a person took it over', async () => {
-  const late = async () => { const c = await chat(); await wait(c, 30); await wait(c, 240); assert.equal(c.status(), 'staff'); return c; };
+  const late = async () => { const c = await chat(); await wait(c, DAY); await wait(c, DAY); assert.equal(c.status(), 'staff'); return c; };
   const c = await late();
   assert.match(await c.say('tomorrow evening'), /Is this correct/);
   assert.equal(c.status(), 'active');
@@ -475,16 +467,16 @@ test('a late reply returns the case to the agent, but not after a person took it
 test('the reminder repeats an open confirmation, and yes still books it', async () => {
   const c = await chat();
   await c.say('कल शाम को');
-  assert.match((await wait(c, 30))[0], /रिमाइंडर.*शनिवार.*क्या यह सही है/);
+  assert.match((await wait(c, DAY))[0], /रिमाइंडर.*शनिवार.*क्या यह सही है/);
   await c.say('हाँ');
   assert.equal(c.writes.length, 1);
 });
 
 test('a chat gets one reminder at most, also when the customer replies in between', async () => {
   const c = await chat();
-  assert.equal((await wait(c, 30)).length, 1);
+  assert.equal((await wait(c, DAY)).length, 1);
   await c.say('tomorrow');
-  assert.deepEqual(await wait(c, 239), []);
+  assert.deepEqual(await wait(c, DAY - 1), []);
   assert.deepEqual(await wait(c, 1), []);
   assert.deepEqual([c.status(), c.reasons()], ['staff', ['no_reply']]);
 });
@@ -496,21 +488,21 @@ test('no reminder after a booking, STOP, or a staff takeover', async () => {
   const stopped = await chat();
   await stopped.say('STOP');
   const staff = await chat({ ndr: { attempt_no: 3 } });
-  for (const c of [booked, stopped, staff]) assert.deepEqual(await wait(c, 600), []);
+  for (const c of [booked, stopped, staff]) assert.deepEqual(await wait(c, 3 * DAY), []);
 });
 
 test('STOP in one chat also prevents the reminder in another chat about the same parcel', async () => {
   const c = await chat();
   const second = await c.agent.start('AWB1', c.tms);
   await c.say('STOP');
-  await wait(c, 30);
+  await wait(c, DAY);
   assert.equal(c.store.getConversation(second.conversationId).status, 'stopped');
   assert.equal(c.store.events(second.conversationId).length, 1);
 });
 
 test('a message that arrives just before the check prevents the reminder', async () => {
   const c = await chat();
-  c.clock.now += 30 * MINUTE;
+  c.clock.now += DAY * MINUTE;
   const answer = c.say('tomorrow evening');
   const reminded = c.agent.remind(c.tms);
   assert.match(await answer, /Is this correct/);

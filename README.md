@@ -70,10 +70,10 @@ The TMS sometimes saves a change but loses the answer. The agent stores a key be
 
 ![A chat is active, resolved, with staff, or stopped. A silent customer gets one reminder, and then staff get the case.](docs/diagrams/chat-status.svg)
 
-- **Silence:** the customer gets one reminder, a day before the parcel can go back. Four hours later, staff get the case. A late reply returns it to the agent, unless a person took it over.
+- **Silence:** after 24 hours, the customer gets one reminder. After 24 more hours, staff get the case. A late reply returns it to the agent, unless a person took it over.
 - **STOP:** the agent confirms once and is then silent for good. Staff cannot write to this customer either.
 
-The client gave no deadline for a return. We assume 72 hours after the failure, as a setting.
+The client gave no deadline for a return. We assume 3 days, so staff still have a day to call the customer.
 
 ## Privacy and safety
 
@@ -119,7 +119,8 @@ Open `http://localhost:3000/health` to check it.
 | `CONSOLE_PASSWORD` | Turns on the staff console, with a sign-in |
 | `CONSOLE_OPEN=1` | Opens the staff console to everyone. Use it only for a demo with test data. |
 | `POLLER=1` and `TMS_API_KEY` | Finds new cases every minute and starts a chat for each one |
-| `RETURN_AFTER_HOURS` | Hours from the failure until the parcel can go back, 72 by default |
+| `REMINDER_MINUTES` | Minutes of silence before the one reminder, 1440 (24 hours) by default |
+| `STAFF_AFTER_MINUTES` | Minutes of silence after the reminder until staff get the case, 1440 by default |
 | `CITY_CHANGE_TO_STAFF=0` | Lets the agent save an address in another pilot city. By default, staff handle each move. |
 
 On its first start, the poller reads the whole list in about 3 minutes. It does not message cases that failed more than 30 minutes before. To put the service on a server, see the [deployment guide](docs/deployment.md).
@@ -128,7 +129,7 @@ On its first start, the poller reads the whole list in about 3 minutes. It does 
 
 | Command | What it does | Result |
 |---|---|---|
-| `npm test` | Unit tests, without the network | 122 of 122 |
+| `npm test` | Unit tests, without the network | 121 of 121 |
 | `npm run test:samples -- <pilot pack folder>` | The client's 300 sample chats, with the real AI and a simulated TMS | 300 of 300, first run 244 |
 | `npm run test:hard` | 192 hard chats that we wrote: unclear times, corrections, half answers, typing mistakes, anger against STOP, requests for a person | 192 of 192, first run 173 |
 | `npm run test:sandbox -- <service address>` | 30 customers at once, with the real AI and the TMS sandbox | 30 of 30 |
@@ -165,6 +166,7 @@ The customer page is `/chat/{id}`. The random id is its only protection, so do n
 | 26 Dec | Wrote the agent, tests, chat page, poller and console, and put the service on the server | Decided STOP, landmark, privacy, booking and city rules. Entered all keys and passwords. Approved each push and deployment. |
 | 26 Dec | Wrote the hard chats and fixed what they found | Asked for harder tests, clearer colors, and the reason for each handover |
 | 27 Dec | Wrote the README, the diagrams, the architecture document, the translation, and the offer of help | Asked for the translation, and questioned why staff got a case at the first request for a person |
+| 27 Dec | Made the agent ask for the delivery day after a new address or online payment, and changed the waiting times | Read a live chat and saw that the agent did not ask for the day. Decided the reminder after 24 hours, and staff after 24 more. |
 
 What the AI got wrong at first, and how we found it:
 

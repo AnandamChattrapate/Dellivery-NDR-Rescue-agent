@@ -7,7 +7,7 @@ Read this before you change the agent or the TMS client.
 | # | Topic | Decision | Status |
 |---|---|---|---|
 | 1 | AI model | Claude Haiku 5.5 through RapidRouter (`anthropic/claude-haiku-5-5`), for now | Decided 25 Dec 2026 |
-| 2 | Wait before the one reminder | A day before the parcel can go back. We assume that this is 72 hours after the failure (`RETURN_AFTER_HOURS`), so the reminder goes out after 48 hours. For an older case, it goes out after 30 minutes of silence (`REMINDER_MINUTES`). Four hours after the reminder, staff get the case (`STAFF_AFTER_MINUTES`). | Decided 26 Dec 2026, as settings. Ask Ritu for the real deadline. |
+| 2 | Wait before the one reminder | 24 hours of silence (`REMINDER_MINUTES`). After 24 more hours, staff get the case (`STAFF_AFTER_MINUTES`). So the customer gets two messages, and staff still have a day before the 3-day limit that we assume. | Changed 27 Dec 2026. Before, the reminder went out 48 hours after the failure, and staff got the case 4 hours later. Ask Ritu for the real deadline. |
 | 3 | Who takes hand-offs at night | The agent still replies at night. A case that needs a person waits in the console for the morning shift. | Decided 25 Dec 2026, as a setting. Confirm with Ritu. |
 | 4 | Book a slot after an address fix or a switch to online payment? | Yes. The agent saves the change first, then asks for the day and books it. The sample conversations end when the change is saved, so they still pass. | Changed 27 Dec 2026. Before, staff booked the slot. |
 | 5 | When does each slot end? | Morning 12 pm, afternoon 4 pm, evening 8 pm (IST). | Decided 25 Dec 2026, as a setting. Confirm with Karan. |
@@ -38,7 +38,7 @@ We cannot ask the client, so we follow the written brief and note each assumptio
 | A customer asks for a person | Nothing | The agent offers help once, because it can fix most cases at once. A second request always goes to staff. Decided 27 Dec 2026. |
 | Third failed attempt | Nothing | Staff take over. The brief gives no number. |
 | Test server | Nothing | The city rule is off there (`CITY_CHANGE_TO_STAFF=0`), because every parcel that a test creates starts in Mumbai. The new address gets the city of its pincode. If the agent does not know the city, staff handle it. Real customers need the rule on. |
-| Reminder time | One reminder, no time given | A day before the parcel can go back. The brief and the TMS give no deadline, so 72 hours is our assumption. The text says that the parcel *may* go back, and gives no time. The agent first checks that the TMS still shows a failed delivery. |
+| Reminder time | One reminder, no time given | After 24 hours of silence. The brief and the TMS give no deadline for a return, so 3 days is our assumption. The text says that the parcel *may* go back, and gives no time. The agent first checks that the TMS still shows a failed delivery. |
 | A reply after the handover for silence | Nothing | The agent takes the case back, unless a person took it over. |
 | Cases from before the first start | Nothing | The agent does not message a case that failed more than 30 minutes before the first read. The desk already works on it. |
 | Rescued | "I see how many we rescued" | A new slot, address or online payment is saved in the TMS. The sandbox does not show deliveries, so the console says so. |

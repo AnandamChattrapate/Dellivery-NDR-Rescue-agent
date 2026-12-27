@@ -126,10 +126,10 @@ async function play(sample, pincode = pincodeOf[sample.city]) {
     writesBeforeLast = writes.length;
     replies.push((await agent.receive(id, text, tms)).join('\n'));
   }
-  // Without a reply, five hours pass, and the service checks every minute.
+  // Without a reply, 50 hours pass. One check each hour is enough here.
   if (!sample.customer_turns.length) {
-    for (let minute = 0; minute < 300; minute++) {
-      clock.now += 60_000;
+    for (let hour = 0; hour < 50; hour++) {
+      clock.now += 3_600_000;
       await agent.remind();
     }
   }

@@ -1,6 +1,6 @@
 # Plan: chat agent and eval endpoints (Phase 2)
 
-Status: **decisions complete on 26 Dec 2026. v0, v1 and the reminder built on 26 Dec 2026.**
+Status: **all four parts are built and live, 27 Dec 2026.** The [decisions document](decisions.md) has the current rules. Where this plan differs, the decisions document is correct.
 Updated 25 Dec 2026: section 13 lists the 12 issues we found and the fix for each one. Section 14 plans the parts that were missing.
 
 ## Summary (read this first)
@@ -50,8 +50,8 @@ Every flow has the same shape: **ask → check → repeat the details → custom
 |---|---|---|---|
 | Not reachable | Asks for a day and a time | "Tomorrow evening" → "Saturday, 26 December, evening. Correct?" → "Yes" | `reattempt` |
 | Future delivery | Same as above | "कल शाम" → repeats the date in Hindi → "हाँ" | `reattempt` |
-| Address issue | Asks for the house line, landmark and pincode. Checks the pincode. | "Flat 7, Example Heights, near Blue Clock Tower, 40001" → "This pincode is not correct" → "400001" → repeats the address → "Yes" | `address`. Also `reattempt`, but only if the customer asks for a date. |
-| COD not ready | Offers online payment or a later slot | "Online payment karna hai" → "Switch to online payment?" → "Haan" | `payment-mode`, or `reattempt` |
+| Address issue | Asks for the house line, landmark and pincode. Checks the pincode. | "Flat 7, Example Heights, near Blue Clock Tower, 40001" → "This pincode is not correct" → "400001" → repeats the address → "Yes" | `address`. Then it asks for a date, and saves `reattempt`. |
+| COD not ready | Offers online payment or a later slot | "Online payment karna hai" → "Switch to online payment?" → "Haan" | `payment-mode`, then `reattempt`. Or only `reattempt`. |
 | Refused or not ordered | Confirms once and does not argue | "I never ordered this" → "Return the parcel?" → "Yes" | `rto` |
 | Unknown reason | Uses the not reachable flow | | `reattempt` |
 
@@ -267,7 +267,7 @@ We cannot fix issues 10 to 12 alone. None of them stops v0.
 | # | Ask | Until they answer |
 |---|---|---|
 | 10 | **Ritu:** Is 31% a share of all cash orders, or of failed deliveries? | Show the count of returns and the count of failed deliveries. Do not claim progress against 31%. |
-| 11 | **Ritu:** When should the desk return a parcel if the customer never replies? Is a reminder 48 hours after the failure right? | The agent never returns a parcel because of silence. The desk gets the case after one reminder. The reminder time is a setting. |
+| 11 | **Ritu:** When should the desk return a parcel if the customer never replies? Is a reminder after 24 hours of silence right? | The agent never returns a parcel because of silence. The desk gets the case after one reminder. The reminder time is a setting. |
 | 12 | **Karan:** After an address update with no slot, does the courier try again? | Save the address and promise no date. Put the case on a staff list named "Address fixed, no slot". |
 
 ## 14. After the agent: deployment, poller, and console

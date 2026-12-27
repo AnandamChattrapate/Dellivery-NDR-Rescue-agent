@@ -144,9 +144,9 @@ test('the staff queue starts with the longest wait, and new activity does not mo
 
 test('customers who did not reply have their own list', async (t) => {
   const c = await serve(t);
-  c.clock.now += 30 * 60_000;
+  c.clock.now += 24 * 3_600_000;
   await c.agent.remind(c.tms);
-  c.clock.now += 240 * 60_000;
+  c.clock.now += 24 * 3_600_000;
   await c.agent.remind(c.tms);
   assert.deepEqual((await c.list('?status=waiting')).chats, []);
   const { chats, metrics } = await c.list('?status=no_reply');
